@@ -1,0 +1,1127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/nixsast/schemas/finding-model.v1.schema.json",
+  "title": "NixSAST Finding Model and Rule Metadata (v1)",
+  "description": "Authoritative Draft 2020-12 JSON Schema for RuleMetadata, Finding, and ScanReport.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/RuleMetadata"
+    },
+    {
+      "$ref": "#/$defs/Finding"
+    },
+    {
+      "$ref": "#/$defs/ScanReport"
+    }
+  ],
+  "$defs": {
+    "RuleCode": {
+      "type": "string",
+      "pattern": "^(NXS-(AUTH|SSH|SEC|NET|DAEM|SUP|BOOT|SND|TLS|LOG|CTR|FS|DSK|META)-[0-9]{3}|SC[0-9]{4}|STX-[0-9]{3})$"
+    },
+    "RuleSlug": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*/[a-z][a-z0-9-]*$"
+    },
+    "Severity": {
+      "type": "string",
+      "enum": [
+        "critical",
+        "high",
+        "medium",
+        "low",
+        "info"
+      ]
+    },
+    "Level3": {
+      "type": "string",
+      "enum": [
+        "high",
+        "medium",
+        "low"
+      ]
+    },
+    "Surface": {
+      "type": "string",
+      "enum": [
+        "nixos",
+        "flake",
+        "home-manager",
+        "nix-darwin",
+        "nix-daemon"
+      ]
+    },
+    "Category": {
+      "type": "string",
+      "enum": [
+        "authentication",
+        "containers-virt",
+        "crypto-tls",
+        "desktop",
+        "filesystem",
+        "kernel-boot",
+        "logging-audit",
+        "network-exposure",
+        "nix-daemon",
+        "other",
+        "secrets",
+        "service-sandboxing",
+        "supply-chain"
+      ]
+    },
+    "Detection": {
+      "type": "string",
+      "enum": [
+        "eval",
+        "source",
+        "hybrid"
+      ]
+    },
+    "Engine": {
+      "type": "string",
+      "enum": [
+        "rego_v1",
+        "rnix_cst",
+        "hybrid",
+        "companion"
+      ]
+    },
+    "Origin": {
+      "type": "string",
+      "enum": [
+        "user_config",
+        "third_party_module",
+        "nixpkgs_default",
+        "companion_file"
+      ]
+    },
+    "ContextProfile": {
+      "type": "string",
+      "enum": [
+        "all",
+        "server",
+        "desktop",
+        "vm",
+        "container",
+        "installer",
+        "builder"
+      ]
+    },
+    "EvalMode": {
+      "type": "string",
+      "enum": [
+        "sandboxed-eval",
+        "source-only",
+        "trusted-eval"
+      ]
+    },
+    "ProfileAdjustment": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "applicable": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "Applicability": {
+      "type": "string",
+      "enum": [
+        "MachineApplicable",
+        "MaybeIncorrect",
+        "HasPlaceholders",
+        "Unspecified"
+      ]
+    },
+    "ComplianceRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "framework",
+        "control_id"
+      ],
+      "properties": {
+        "framework": {
+          "type": "string",
+          "enum": [
+            "stig",
+            "cis",
+            "nist_800_53",
+            "srg",
+            "anssi",
+            "nis2",
+            "dora",
+            "cra",
+            "iso_27001"
+          ]
+        },
+        "version": {
+          "type": "string"
+        },
+        "control_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "level": {
+          "type": "string"
+        }
+      }
+    },
+    "TextSpan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "start_line",
+        "start_col",
+        "end_line",
+        "end_col"
+      ],
+      "properties": {
+        "start_line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "start_col": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "end_line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "end_col": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "start_byte": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "end_byte": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "FixEdit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "span",
+        "replacement"
+      ],
+      "properties": {
+        "file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "span": {
+          "$ref": "#/$defs/TextSpan"
+        },
+        "replacement": {
+          "type": "string"
+        }
+      }
+    },
+    "Remediation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "summary",
+        "rationale",
+        "applicability"
+      ],
+      "properties": {
+        "summary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rationale": {
+          "type": "string",
+          "minLength": 1
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "example_snippet": {
+          "type": "string"
+        },
+        "safe_alternative_option": {
+          "type": "string"
+        },
+        "applicability": {
+          "$ref": "#/$defs/Applicability"
+        },
+        "edits": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FixEdit"
+          }
+        },
+        "fix_paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "delete_paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "RemediationKey": {
+      "description": "Branch key a deny entry names (`remediation_key`) to select a remediation variant.",
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "RemediationCondition": {
+      "description": "When a remediation variant applies: every condition given holds. `host` needs `surface: home-manager`.",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "surface": {
+          "type": "string",
+          "enum": [
+            "nixos",
+            "nix-darwin",
+            "home-manager"
+          ]
+        },
+        "host": {
+          "type": "string",
+          "enum": [
+            "nixos",
+            "nix-darwin",
+            "standalone"
+          ]
+        },
+        "key": {
+          "$ref": "#/$defs/RemediationKey"
+        }
+      },
+      "dependentSchemas": {
+        "host": {
+          "required": [
+            "surface"
+          ],
+          "properties": {
+            "surface": {
+              "const": "home-manager"
+            }
+          }
+        }
+      }
+    },
+    "RemediationVariant": {
+      "description": "Remediation for findings that meet `when`; omitted fields are the default remediation's.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "when",
+        "summary"
+      ],
+      "properties": {
+        "when": {
+          "$ref": "#/$defs/RemediationCondition"
+        },
+        "summary": {
+          "$ref": "#/$defs/Remediation/properties/summary"
+        },
+        "rationale": {
+          "$ref": "#/$defs/Remediation/properties/rationale"
+        },
+        "steps": {
+          "$ref": "#/$defs/Remediation/properties/steps"
+        },
+        "example_snippet": {
+          "$ref": "#/$defs/Remediation/properties/example_snippet"
+        },
+        "safe_alternative_option": {
+          "$ref": "#/$defs/Remediation/properties/safe_alternative_option"
+        },
+        "applicability": {
+          "$ref": "#/$defs/Applicability"
+        }
+      }
+    },
+    "RuleRemediation": {
+      "description": "A rule's remediation (metadata.yaml): the default plus optional variants by surface, Home Manager host and deny branch. Findings carry one plain Remediation.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "summary",
+        "rationale",
+        "applicability"
+      ],
+      "properties": {
+        "summary": {
+          "$ref": "#/$defs/Remediation/properties/summary"
+        },
+        "rationale": {
+          "$ref": "#/$defs/Remediation/properties/rationale"
+        },
+        "steps": {
+          "$ref": "#/$defs/Remediation/properties/steps"
+        },
+        "example_snippet": {
+          "$ref": "#/$defs/Remediation/properties/example_snippet"
+        },
+        "safe_alternative_option": {
+          "$ref": "#/$defs/Remediation/properties/safe_alternative_option"
+        },
+        "applicability": {
+          "$ref": "#/$defs/Applicability"
+        },
+        "edits": {
+          "$ref": "#/$defs/Remediation/properties/edits"
+        },
+        "fix_paths": {
+          "$ref": "#/$defs/Remediation/properties/fix_paths"
+        },
+        "delete_paths": {
+          "$ref": "#/$defs/Remediation/properties/delete_paths"
+        },
+        "variants": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RemediationVariant"
+          }
+        }
+      }
+    },
+    "RuleMetadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "id",
+        "slug",
+        "title",
+        "description",
+        "lifecycle",
+        "tier",
+        "engine",
+        "surfaces",
+        "category",
+        "detection",
+        "default_severity",
+        "likelihood",
+        "impact",
+        "risk_score",
+        "confidence",
+        "cwe",
+        "remediation",
+        "profiles"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "id": {
+          "$ref": "#/$defs/RuleCode"
+        },
+        "slug": {
+          "$ref": "#/$defs/RuleSlug"
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "weakness_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^NXW-[0-9]{3}$"
+          },
+          "uniqueItems": true
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "lifecycle": {
+          "type": "string",
+          "enum": [
+            "active",
+            "experimental",
+            "deprecated",
+            "removed"
+          ]
+        },
+        "superseded_by": {
+          "$ref": "#/$defs/RuleCode"
+        },
+        "tier": {
+          "type": "string",
+          "enum": [
+            "default",
+            "strict",
+            "compliance",
+            "experimental"
+          ]
+        },
+        "engine": {
+          "$ref": "#/$defs/Engine"
+        },
+        "rust_module": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rego_package": {
+          "type": "string",
+          "minLength": 1
+        },
+        "surfaces": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/Surface"
+          }
+        },
+        "category": {
+          "$ref": "#/$defs/Category"
+        },
+        "subcategory": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "vuln",
+              "audit",
+              "secure-default"
+            ]
+          }
+        },
+        "tags": {
+          "type": "array",
+          "maxItems": 10,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "nix_unique": {
+          "type": "boolean"
+        },
+        "detection": {
+          "$ref": "#/$defs/Detection"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sensitive": {
+          "type": "boolean",
+          "default": false
+        },
+        "default_severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "likelihood": {
+          "$ref": "#/$defs/Level3"
+        },
+        "impact": {
+          "$ref": "#/$defs/Level3"
+        },
+        "risk_score": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 10.0
+        },
+        "confidence": {
+          "$ref": "#/$defs/Level3"
+        },
+        "cwe": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^CWE-[1-9][0-9]*$"
+          }
+        },
+        "external_firewall_sensitive": {
+          "type": "boolean",
+          "default": false
+        },
+        "profiles": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "server": {
+              "$ref": "#/$defs/ProfileAdjustment"
+            },
+            "desktop": {
+              "$ref": "#/$defs/ProfileAdjustment"
+            },
+            "vm": {
+              "$ref": "#/$defs/ProfileAdjustment"
+            },
+            "container": {
+              "$ref": "#/$defs/ProfileAdjustment"
+            },
+            "installer": {
+              "$ref": "#/$defs/ProfileAdjustment"
+            },
+            "builder": {
+              "$ref": "#/$defs/ProfileAdjustment"
+            }
+          }
+        },
+        "remediation": {
+          "$ref": "#/$defs/RuleRemediation"
+        },
+        "nixpkgs_version_range": {
+          "type": "string"
+        },
+        "surface_versions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "docs_url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "references": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "lifecycle": {
+            "const": "deprecated"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "superseded_by"
+        ]
+      }
+    },
+    "Location": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "target"
+      ],
+      "properties": {
+        "origin": {
+          "$ref": "#/$defs/Origin"
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1
+        },
+        "file": {
+          "type": "string"
+        },
+        "span": {
+          "$ref": "#/$defs/TextSpan"
+        },
+        "option_path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "priority": {
+          "type": "integer"
+        },
+        "input_name": {
+          "type": "string"
+        },
+        "input_rev": {
+          "type": "string"
+        },
+        "declared_at": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "file"
+          ],
+          "properties": {
+            "file": {
+              "type": "string"
+            },
+            "span": {
+              "$ref": "#/$defs/TextSpan"
+            },
+            "ref": {
+              "type": "string"
+            }
+          }
+        },
+        "user_anchor": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "file"
+          ],
+          "properties": {
+            "file": {
+              "type": "string"
+            },
+            "span": {
+              "$ref": "#/$defs/TextSpan"
+            }
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "origin": {
+            "enum": [
+              "user_config",
+              "companion_file"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "file"
+        ]
+      }
+    },
+    "Evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "redacted"
+      ],
+      "properties": {
+        "redacted": {
+          "type": "boolean"
+        },
+        "actual_value": {
+          "type": [
+            "string",
+            "number",
+            "boolean",
+            "array",
+            "object",
+            "null"
+          ]
+        },
+        "expected_condition": {
+          "type": "string"
+        },
+        "secret_kind": {
+          "type": "string"
+        },
+        "secret_length": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "override_chain": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "file",
+              "priority"
+            ],
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "priority": {
+                "type": "integer"
+              },
+              "origin": {
+                "$ref": "#/$defs/Origin"
+              },
+              "span": {
+                "$ref": "#/$defs/TextSpan"
+              }
+            }
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "redacted": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "not": {
+          "required": [
+            "actual_value"
+          ]
+        }
+      }
+    },
+    "Suppression": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tier",
+        "kind",
+        "status",
+        "source"
+      ],
+      "properties": {
+        "tier": {
+          "type": "string",
+          "enum": [
+            "inline",
+            "config",
+            "waiver",
+            "baseline",
+            "context_profile"
+          ]
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "inSource",
+            "external"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "accepted",
+            "underReview",
+            "expired",
+            "unused"
+          ]
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reason": {
+          "type": "string"
+        },
+        "owner": {
+          "type": "string"
+        },
+        "ticket": {
+          "type": "string"
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date"
+        }
+      }
+    },
+    "Fingerprints": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "primary",
+        "structural"
+      ],
+      "properties": {
+        "version": {
+          "const": "v1"
+        },
+        "primary": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "structural": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "legacy": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    "EvalError": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "target",
+        "stage",
+        "message"
+      ],
+      "properties": {
+        "target": {
+          "type": "string"
+        },
+        "stage": {
+          "type": "string",
+          "enum": [
+            "prefetch",
+            "sandbox",
+            "eval",
+            "project",
+            "provenance"
+          ]
+        },
+        "option_path": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "fell_back_to_source_only": {
+          "type": "boolean"
+        }
+      }
+    },
+    "Finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "rule_id",
+        "rule_slug",
+        "message",
+        "surface",
+        "category",
+        "detection",
+        "default_severity",
+        "effective_severity",
+        "likelihood",
+        "impact",
+        "risk_score",
+        "confidence",
+        "active_profiles",
+        "cwe",
+        "compliance",
+        "location",
+        "evidence",
+        "fingerprints",
+        "remediation"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "rule_id": {
+          "$ref": "#/$defs/RuleCode"
+        },
+        "rule_slug": {
+          "$ref": "#/$defs/RuleSlug"
+        },
+        "weakness_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^NXW-[0-9]{3}$"
+          },
+          "uniqueItems": true
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "surface": {
+          "$ref": "#/$defs/Surface"
+        },
+        "category": {
+          "$ref": "#/$defs/Category"
+        },
+        "detection": {
+          "$ref": "#/$defs/Detection"
+        },
+        "default_severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "effective_severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "likelihood": {
+          "$ref": "#/$defs/Level3"
+        },
+        "impact": {
+          "$ref": "#/$defs/Level3"
+        },
+        "risk_score": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 10.0
+        },
+        "confidence": {
+          "$ref": "#/$defs/Level3"
+        },
+        "active_profiles": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/ContextProfile"
+          }
+        },
+        "external_firewall_applied": {
+          "type": "boolean",
+          "default": false
+        },
+        "cwe": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^CWE-[1-9][0-9]*$"
+          }
+        },
+        "compliance": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ComplianceRef"
+          }
+        },
+        "location": {
+          "$ref": "#/$defs/Location"
+        },
+        "evidence": {
+          "$ref": "#/$defs/Evidence"
+        },
+        "fingerprints": {
+          "$ref": "#/$defs/Fingerprints"
+        },
+        "suppression": {
+          "$ref": "#/$defs/Suppression"
+        },
+        "remediation": {
+          "$ref": "#/$defs/Remediation"
+        }
+      }
+    },
+    "ScanReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "tool_version",
+        "eval_mode",
+        "findings",
+        "rules"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "tool_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "nixpkgs_ref": {
+          "type": "string"
+        },
+        "eval_mode": {
+          "$ref": "#/$defs/EvalMode"
+        },
+        "eval_status": {
+          "type": "string",
+          "enum": [
+            "ok",
+            "partial",
+            "skipped",
+            "failed"
+          ]
+        },
+        "active_profiles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ContextProfile"
+          }
+        },
+        "targets": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "eval_errors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EvalError"
+          }
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Finding"
+          }
+        },
+        "rules": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/RuleMetadata"
+          }
+        },
+        "summary": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "total": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unsuppressed": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "suppressed": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "stale_suppressions": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "errors": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    }
+  }
+}

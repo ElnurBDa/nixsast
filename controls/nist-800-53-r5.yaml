@@ -1,0 +1,385 @@
+# NIST SP 800-53 Rev. 5: the controls NixSAST rules map to (rule-format.md §4).
+# Public domain / CC0-1.0. Titles from the OSCAL catalog and baseline levels
+# from the SP 800-53B LOW/MODERATE/HIGH baseline profiles in
+# usnistgov/oscal-content at commit 5006f18c8047 (2026-10-22). `levels` is the
+# lowest baseline that includes the control (none: in no baseline).
+# `rules` must equal the registry's references.nist_800_53.
+
+schema_version: 1
+framework: nist_800_53
+name: NIST-800-53-r5
+title: NIST SP 800-53 Rev. 5 Security and Privacy Controls
+version: Rev. 5
+information_uri: https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final
+levels:
+- id: low
+  title: SP 800-53B low baseline
+- id: moderate
+  title: SP 800-53B moderate baseline
+  inherits_from:
+  - low
+- id: high
+  title: SP 800-53B high baseline
+  inherits_from:
+  - moderate
+controls:
+- id: AC-2
+  title: Account Management
+  levels:
+  - low
+  rules:
+  - NXS-AUTH-002
+- id: AC-3
+  title: Access Enforcement
+  levels:
+  - low
+  rules:
+  - NXS-BOOT-001
+  - NXS-CTR-002
+  - NXS-DAEM-002
+  - NXS-NET-004
+  - NXS-NET-005
+  - NXS-SEC-003
+  - NXS-SEC-006
+  - NXS-SEC-009
+  - NXS-SUP-009
+- id: AC-6
+  title: Least Privilege
+  levels:
+  - moderate
+  rules:
+  - NXS-AUTH-001
+  - NXS-AUTH-002
+  - NXS-AUTH-003
+  - NXS-CTR-001
+  - NXS-DAEM-001
+  - NXS-DAEM-002
+  - NXS-SSH-001
+  - NXS-SSH-006
+- id: AC-7
+  title: Unsuccessful Logon Attempts
+  levels:
+  - low
+  rules:
+  - NXS-DSK-001
+- id: AC-12
+  title: Session Termination
+  levels:
+  - moderate
+  rules:
+  - NXS-AUTH-004
+- id: AC-14
+  title: Permitted Actions Without Identification or Authentication
+  levels:
+  - low
+  rules:
+  - NXS-DSK-001
+- id: AC-17
+  title: Remote Access
+  levels:
+  - low
+  rules:
+  - NXS-SSH-002
+  - NXS-SSH-006
+  - NXS-SSH-008
+  - NXS-SSH-009
+  - NXS-TLS-002
+- id: AU-2
+  title: Event Logging
+  levels:
+  - low
+  rules:
+  - NXS-LOG-001
+  - NXS-LOG-002
+- id: AU-3
+  title: Content of Audit Records
+  levels:
+  - low
+  rules:
+  - NXS-LOG-001
+  - NXS-LOG-002
+- id: AU-5
+  title: Response to Audit Logging Process Failures
+  levels:
+  - low
+  rules:
+  - NXS-LOG-002
+- id: AU-9
+  title: Protection of Audit Information
+  levels:
+  - low
+  rules:
+  - NXS-LOG-001
+- id: AU-12
+  title: Audit Record Generation
+  levels:
+  - low
+  rules:
+  - NXS-LOG-001
+  - NXS-LOG-002
+- id: CM-2
+  title: Baseline Configuration
+  levels:
+  - low
+  rules:
+  - NXS-AUTH-002
+  - NXS-DAEM-007
+  - NXS-SUP-003
+- id: CM-3
+  title: Configuration Change Control
+  levels:
+  - moderate
+  rules:
+  - NXS-SUP-006
+- id: CM-5
+  title: Access Restrictions for Change
+  levels:
+  - low
+  rules:
+  - NXS-DAEM-001
+  - NXS-DAEM-002
+- id: CM-6
+  title: Configuration Settings
+  levels:
+  - low
+  rules:
+  - NXS-BOOT-001
+  - NXS-DAEM-006
+  - NXS-DAEM-007
+  - NXS-SSH-009
+  - NXS-SUP-001
+  - NXS-SUP-009
+- id: CM-7
+  title: Least Functionality
+  levels:
+  - low
+  rules:
+  - NXS-CTR-003
+  - NXS-DAEM-001
+  - NXS-DAEM-003
+  - NXS-DAEM-008
+  - NXS-DAEM-009
+  - NXS-NET-002
+  - NXS-SSH-008
+  - NXS-SUP-005
+- id: CM-11
+  title: User-installed Software
+  levels:
+  - low
+  rules:
+  - NXS-DAEM-002
+- id: CM-14
+  title: Signed Components
+  levels: []
+  rules:
+  - NXS-DAEM-004
+- id: IA-2
+  title: Identification and Authentication (Organizational Users)
+  levels:
+  - low
+  rules:
+  - NXS-CTR-002
+  - NXS-DSK-001
+  - NXS-NET-004
+  - NXS-NET-005
+  - NXS-SSH-001
+  - NXS-SSH-002
+  - NXS-SSH-003
+  - NXS-SSH-004
+  - NXS-SSH-005
+- id: IA-3
+  title: Device Identification and Authentication
+  levels:
+  - moderate
+  rules:
+  - NXS-SSH-007
+- id: IA-4
+  title: Identifier Management
+  levels:
+  - low
+  rules:
+  - NXS-AUTH-002
+- id: IA-5
+  title: Authenticator Management
+  levels:
+  - low
+  rules:
+  - NXS-AUTH-002
+  - NXS-NET-004
+  - NXS-SEC-001
+  - NXS-SEC-002
+  - NXS-SEC-004
+  - NXS-SEC-005
+  - NXS-SEC-007
+  - NXS-SEC-008
+  - NXS-SEC-009
+  - NXS-SEC-010
+  - NXS-SEC-011
+  - NXS-SEC-013
+  - NXS-SSH-002
+  - NXS-SSH-004
+- id: IA-8
+  title: Identification and Authentication (Non-organizational Users)
+  levels:
+  - low
+  rules:
+  - NXS-SSH-005
+- id: IA-11
+  title: Re-authentication
+  levels:
+  - low
+  rules:
+  - NXS-AUTH-001
+  - NXS-AUTH-003
+- id: MA-4
+  title: Nonlocal Maintenance
+  levels:
+  - low
+  rules:
+  - NXS-SSH-005
+  - NXS-TLS-002
+- id: SA-9
+  title: External System Services
+  levels:
+  - low
+  rules:
+  - NXS-DAEM-005
+- id: SC-2
+  title: Separation of System and User Functionality
+  levels:
+  - moderate
+  rules:
+  - NXS-CTR-001
+- id: SC-7
+  title: Boundary Protection
+  levels:
+  - low
+  rules:
+  - NXS-CTR-003
+  - NXS-NET-001
+  - NXS-NET-002
+  - NXS-NET-003
+  - NXS-NET-004
+  - NXS-NET-005
+- id: SC-8
+  title: Transmission Confidentiality and Integrity
+  levels:
+  - moderate
+  rules:
+  - NXS-CTR-002
+  - NXS-DAEM-005
+  - NXS-SSH-007
+  - NXS-SUP-007
+  - NXS-TLS-001
+  - NXS-TLS-002
+  - NXS-TLS-003
+- id: SC-12
+  title: Cryptographic Key Establishment and Management
+  levels:
+  - low
+  rules:
+  - NXS-AUTH-004
+  - NXS-TLS-002
+- id: SC-13
+  title: Cryptographic Protection
+  levels:
+  - low
+  rules:
+  - NXS-SEC-002
+  - NXS-TLS-002
+- id: SC-17
+  title: Public Key Infrastructure Certificates
+  levels:
+  - moderate
+  rules:
+  - NXS-TLS-003
+- id: SC-23
+  title: Session Authenticity
+  levels:
+  - moderate
+  rules:
+  - NXS-TLS-002
+- id: SC-28
+  title: Protection of Information at Rest
+  levels:
+  - moderate
+  rules:
+  - NXS-NET-005
+  - NXS-SEC-001
+  - NXS-SEC-003
+  - NXS-SEC-004
+  - NXS-SEC-005
+  - NXS-SEC-006
+  - NXS-SEC-007
+  - NXS-SEC-008
+  - NXS-SEC-009
+  - NXS-SEC-010
+  - NXS-SEC-011
+  - NXS-SEC-013
+- id: SC-39
+  title: Process Isolation
+  levels:
+  - low
+  rules:
+  - NXS-DAEM-003
+  - NXS-DAEM-009
+- id: SI-2
+  title: Flaw Remediation
+  levels:
+  - low
+  rules:
+  - NXS-SUP-002
+- id: SI-4
+  title: System Monitoring
+  levels:
+  - low
+  rules:
+  - NXS-LOG-001
+  - NXS-LOG-002
+- id: SI-7
+  title: Software, Firmware, and Information Integrity
+  levels:
+  - moderate
+  rules:
+  - NXS-BOOT-001
+  - NXS-DAEM-003
+  - NXS-DAEM-004
+  - NXS-DAEM-005
+  - NXS-DAEM-006
+  - NXS-DAEM-008
+  - NXS-DAEM-009
+  - NXS-SUP-001
+  - NXS-SUP-004
+  - NXS-SUP-005
+  - NXS-SUP-006
+  - NXS-SUP-007
+  - NXS-SUP-008
+- id: SR-3
+  title: Supply Chain Controls and Processes
+  levels:
+  - low
+  rules:
+  - NXS-DAEM-004
+  - NXS-DAEM-005
+  - NXS-DAEM-006
+  - NXS-SUP-001
+  - NXS-SUP-002
+  - NXS-SUP-003
+  - NXS-SUP-004
+  - NXS-SUP-005
+  - NXS-SUP-006
+  - NXS-SUP-008
+- id: SR-4
+  title: Provenance
+  levels: []
+  rules:
+  - NXS-DAEM-004
+  - NXS-DAEM-005
+  - NXS-SUP-004
+  - NXS-SUP-007
+- id: SR-11
+  title: Component Authenticity
+  levels:
+  - low
+  rules:
+  - NXS-DAEM-004

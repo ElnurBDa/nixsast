@@ -1,0 +1,73 @@
+# CIS Distribution Independent Linux Benchmark v2.0.0: control IDs only.
+# CIS Benchmark text is licensed (CC BY-NC-SA 4.0): NEVER copy titles,
+# descriptions or remediation. `label` is our own short generic topic (from
+# docs/research/02-taxonomy/compliance/cis-linux.yaml); build_manifest.py
+# rejects labels that look like CIS recommendation titles. Per-control
+# profile levels are not recorded: they need the licensed benchmark.
+# `rules` must equal the registry's references.cis.
+
+schema_version: 1
+framework: cis
+name: CIS-DIL-v2.0.0
+title: CIS Distribution Independent Linux Benchmark
+version: DIL v2.0.0
+information_uri: https://www.cisecurity.org/cis-benchmarks/
+levels:
+- id: l1_server
+  title: Level 1 - Server
+- id: l2_server
+  title: Level 2 - Server
+  inherits_from:
+  - l1_server
+- id: l1_workstation
+  title: Level 1 - Workstation
+- id: l2_workstation
+  title: Level 2 - Workstation
+  inherits_from:
+  - l1_workstation
+controls:
+- id: 3.5.3
+  label: Host firewall configured
+  rules:
+  - NXS-NET-001
+- id: 4.1.2
+  label: Audit daemon package installed
+  rules:
+  - NXS-LOG-001
+- id: 4.1.3
+  label: Audit daemon service enabled
+  rules:
+  - NXS-LOG-001
+  - NXS-LOG-002
+- id: 4.1.18
+  label: Audit kernel module loading rules
+  rules:
+  - NXS-LOG-002
+- id: 5.2.10
+  label: SSH root login disabled
+  rules:
+  - NXS-SSH-001
+- id: 5.2.11
+  label: SSH empty passwords disabled
+  rules:
+  - NXS-SSH-004
+- id: 5.2.13
+  label: SSH strong cipher list
+  rules:
+  - NXS-TLS-002
+- id: 5.2.14
+  label: SSH strong MAC list
+  rules:
+  - NXS-TLS-002
+- id: 5.2.15
+  label: SSH strong key exchange list
+  rules:
+  - NXS-TLS-002
+- id: 5.2.20
+  label: SSH PAM integration enabled
+  rules:
+  - NXS-SSH-005
+- id: 6.2.1
+  label: No empty password hashes
+  rules:
+  - NXS-AUTH-002

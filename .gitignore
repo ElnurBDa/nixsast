@@ -1,0 +1,12 @@
+# Rust
+/target/
+**/target/
+
+# Nix
+result
+result-*
+.direnv/
+
+# Editors / OS
+*.swp
+.DS_Store

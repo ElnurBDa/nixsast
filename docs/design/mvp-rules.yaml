@@ -1,0 +1,3560 @@
+# NixSAST M1 MVP Rule Catalog (Phase 6 — Step 6.2)
+# Source: docs/research/02-taxonomy/weakness-catalog.yaml (217 NXW entries)
+# Prevalence: docs/research/05-corpus/prevalence.md & eval-pilot.md
+# Licensing: ZERO verbatim CIS Benchmark prose (IDs only).
+#
+schema_version: 1
+generated_date: '2026-12-27'
+milestone: M1
+nixpkgs_ref: nixos-26.11@a70507a5bf7d
+surface_order_ref: docs/decisions/0002-surface-priority-order.md
+rule_engine_ref: docs/decisions/0003-rule-engine.md
+finding_model_ref: docs/research/04-product/finding-model.md
+scoring_formula:
+  expression: severity_w * prevalence_w * detectability_w / fp_risk_w
+  severity_w:
+    critical: 5
+    high: 4
+    medium: 3
+    low: 2
+    info: 1
+  prevalence_w:
+    high: 5
+    medium: 4
+    low: 3
+    unknown: 2
+    rare: 1
+  detectability_w:
+    '5': Deterministic structured eval option or exact AST node
+    '4': Clean hybrid/parameterized eval or AST sink rule
+    '3': Bounded embedded-text, cross-option, or companion-file check
+    '2': Complex freeform/multi-file heuristic
+    '1': Weak/ambiguous static proxy
+  fp_risk_w:
+    '1.0': Very low false-positive risk across deployments
+    '1.5': Low FP risk; context exceptions handled by 6 profiles
+    '2.0': Moderate FP risk; requires scoping, allowlists, or profiles
+    '3.0': High FP risk; context-dependent or noisy heuristic
+    '4.0': Very high FP risk; high alert fatigue without tuning
+target_surfaces:
+  - nixos
+  - nix-daemon
+  - flake
+  - home-manager
+deferred_surfaces:
+  M3:
+    - nix-darwin
+release_slices:
+  v0.1a:
+    rules: 24
+    basis: Score order, plus NXS-DAEM-004, NXS-SEC-003 and NXS-SSH-005 added for criticality and
+      engine/tier coverage; NXS-NET-003 (open RT-20 severity question) and desktop-only NXS-DSK-001
+      deferred to v0.1.
+    decided: 2026-12-27 by maintainer (RT-16 re-baseline)
+  v0.1:
+    rules: 21
+    basis: Remainder of the 45-rule M1 scope approved at Gate D.
+  v0.2:
+    rules: 13
+    basis: 'M2.4 Home Manager rules of docs/design/proposals/home-manager-rules.md: the first
+      slice (7, secrets and authentication) and the second (5, hardening); registry IDs await
+      the maintainer''s confirmation. Plus NXS-SEC-013 (colmena deployment.keys.<name>.text),
+      approved 2026-12-30 with the colmena coverage work.'
+    decided: 2026-12-29 by maintainer (Home Manager rules per the proposal, with all three test layers)
+total_rules: 58
+rules:
+  - id: NXS-SUP-002
+    slug: supply-chain/permitted-insecure-packages
+    title: Known-insecure packages allowed via permittedInsecurePackages or allowInsecurePredicate
+    milestone: M1
+    release: v0.1a
+    weakness_ids:
+      - NXW-122
+    surface: nixos
+    category: supply-chain
+    nix_unique: true
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: high
+    confidence: high
+    applicability: MaybeIncorrect
+    prevalence_tier: medium
+    prevalence_gh_repos: 19
+    prevalence_gh_pct: 7.6
+    options:
+      - nixpkgs.config.permittedInsecurePackages
+      - nixpkgs.config.allowInsecurePredicate
+    source_patterns:
+      - NIXPKGS_ALLOW_INSECURE=1 in scripts, CI configs, or shell environments
+      - 'allowInsecurePredicate = _: true (blanket bypass)'
+    default_value: unset (all meta.insecure packages rejected)
+    insecure_when: 'permittedInsecurePackages != [] or allowInsecurePredicate is defined
+      (especially wildcard _: true)'
+    remediation_summary: Upgrade or replace the affected packages and empty `nixpkgs.config.permittedInsecurePackages`;
+      if an exception is unavoidable, list the exact name-version there with a review date. Remove
+      `nixpkgs.config.allowInsecurePredicate`.
+    context_overrides:
+      server: high
+      desktop: high
+      vm: medium
+      container: high
+      installer: medium
+      builder: high
+    references:
+      cwe:
+        - CWE-1104
+        - CWE-1395
+      stig: []
+      cis: []
+      nist_800_53:
+        - SI-2
+        - SR-3
+    score_breakdown:
+      severity_w: 4
+      prevalence_w: 4
+      detectability_w: 5
+      fp_risk_w: 1.0
+      total_score: 80.0
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: '7.6% corpus (19/250: 24 permittedInsecurePackages, 1 allowInsecurePredicate).
+      Split cleanly from NXW-215 allowUnfree=true (policy/info noise).'
+  - id: NXS-DAEM-003
+    slug: nix-daemon/sandbox-disabled
+    title: Nix build sandbox disabled (nix.settings.sandbox = false)
+    milestone: M1
+    release: v0.1a
+    weakness_ids:
+      - NXW-155
+    surface: nix-daemon
+    category: nix-daemon
+    nix_unique: true
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: critical
+    confidence: high
+    applicability: MaybeIncorrect
+    prevalence_tier: low
+    prevalence_gh_repos: 5
+    prevalence_gh_pct: 2.0
+    options:
+      - nix.settings.sandbox
+    source_patterns: []
+    default_value: 'true'
+    insecure_when: value == false
+    remediation_summary: On NixOS, keep `nix.settings.sandbox = true;` (the default) and remove
+      the override. On nix-darwin, whose default is false, set `nix.settings.sandbox = true;`;
+      some packages may not build in the macOS sandbox.
+    context_overrides:
+      server: critical
+      desktop: high
+      vm: high
+      container: high
+      installer: high
+      builder: critical
+    references:
+      cwe:
+        - CWE-250
+        - CWE-265
+        - CWE-693
+        - CWE-829
+      stig: []
+      cis: []
+      nist_800_53:
+        - CM-7
+        - SC-39
+        - SI-7
+    score_breakdown:
+      severity_w: 5
+      prevalence_w: 3
+      detectability_w: 5
+      fp_risk_w: 1.0
+      total_score: 75.0
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: '2.0% corpus (5/250). Never softened on builder/ci. Note: M3 nix-darwin
+      defaults nix.settings.sandbox to false. Fires only on boolean false; "relaxed" is
+      NXS-DAEM-009 (mutually exclusive scopes).'
+  - id: NXS-DAEM-001
+    slug: nix-daemon/trusted-users
+    title: Non-root users or groups granted nix.settings.trusted-users (root-equivalent)
+    milestone: M1
+    release: v0.1a
+    weakness_ids:
+      - NXW-153
+    surface: nix-daemon
+    category: nix-daemon
+    nix_unique: true
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: critical
+    confidence: high
+    applicability: MaybeIncorrect
+    prevalence_tier: medium
+    prevalence_gh_repos: 60
+    prevalence_gh_pct: 24.0
+    options:
+      - nix.settings.trusted-users
+    source_patterns: []
+    default_value: '["root"]'
+    insecure_when: any entry other than "root" is present (especially "@wheel", "@users",
+      or "*")
+    remediation_summary: Set `nix.settings.trusted-users = [ "root" ];`. Give builders or CI a
+      dedicated account, and list users who only need to build in `nix.settings.allowed-users`
+      instead.
+    context_overrides:
+      server: critical
+      desktop: high
+      vm: medium
+      container: high
+      installer: n/a
+      builder: info
+    references:
+      cwe:
+        - CWE-250
+        - CWE-269
+        - CWE-732
+        - CWE-863
+      stig: []
+      cis: []
+      nist_800_53:
+        - AC-6
+        - CM-5
+        - CM-7
+    score_breakdown:
+      severity_w: 5
+      prevalence_w: 4
+      detectability_w: 5
+      fp_risk_w: 1.5
+      total_score: 66.67
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: 24.0% corpus (60/250); strong co-occurrence cluster with NXW-011/158/165.
+      On builder/ci, info only when restricted to dedicated builder user (remains
+      high for '*' or unrelated users).
+  - id: NXS-DAEM-002
+    slug: nix-daemon/allowed-users-unrestricted
+    title: Unrestricted nix.settings.allowed-users allows any local user to access
+      nix-daemon
+    milestone: M1
+    release: v0.1a
+    weakness_ids:
+      - NXW-154
+    surface: nix-daemon
+    category: nix-daemon
+    nix_unique: true
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: high
+    confidence: high
+    applicability: MaybeIncorrect
+    prevalence_tier: high
+    prevalence_gh_repos: 0
+    prevalence_gh_pct: 0.0
+    options:
+      - nix.settings.allowed-users
+    source_patterns: []
+    default_value: '["*"]'
+    insecure_when: '"*" in value'
+    remediation_summary: Set `nix.settings.allowed-users` to the users and groups that need the
+      Nix daemon, for example `[ "root" "@wheel" ]`.
+    context_overrides:
+      server: high
+      desktop: low
+      vm: low
+      container: medium
+      installer: info
+      builder: high
+    references:
+      cwe:
+        - CWE-1188
+        - CWE-269
+        - CWE-284
+        - CWE-732
+        - CWE-862
+      stig:
+        - V-268152
+      cis: []
+      nist_800_53:
+        - AC-3
+        - AC-6
+        - CM-11
+        - CM-5
+    score_breakdown:
+      severity_w: 4
+      prevalence_w: 5
+      detectability_w: 5
+      fp_risk_w: 1.5
+      total_score: 66.67
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: 'H2 upstream default: 3/3 eval-pilot NixOS hosts (small-sample n=3 caveat)
+      vs 0.0% explicit source. One of only 2 Nix-specific STIG V1R3 controls (V-268152).'
+  - id: NXS-SEC-001
+    slug: secrets/user-cleartext-password
+    title: Cleartext user password stored in world-readable Nix store
+    milestone: M1
+    release: v0.1a
+    weakness_ids:
+      - NXW-100
+    surface: nixos
+    category: secrets
+    nix_unique: true
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: critical
+    confidence: high
+    applicability: HasPlaceholders
+    prevalence_tier: medium
+    prevalence_gh_repos: 38
+    prevalence_gh_pct: 15.2
+    options:
+      - users.users.<name>.password
+      - users.users.<name>.initialPassword
+    source_patterns: []
+    default_value: 'null'
+    insecure_when: value != null
+    remediation_summary: Remove `users.users.<name>.password` and `users.users.<name>.initialPassword`,
+      and set `users.users.<name>.hashedPasswordFile` to a runtime file outside /nix/store (sops-nix
+      or agenix).
+    context_overrides:
+      server: critical
+      desktop: critical
+      vm: high
+      container: critical
+      installer: info
+      builder: critical
+    references:
+      cwe:
+        - CWE-256
+        - CWE-798
+      stig: []
+      cis: []
+      nist_800_53:
+        - IA-5
+        - SC-28
+    score_breakdown:
+      severity_w: 5
+      prevalence_w: 4
+      detectability_w: 5
+      fp_risk_w: 1.5
+      total_score: 66.67
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: '15.2% corpus (38/250: 40 initialPassword, 15 password). Redact evidence
+      values (isSet/length only; never serialize plaintext).'
+  - id: NXS-SSH-002
+    slug: ssh/password-authentication
+    title: SSH permits password authentication
+    milestone: M1
+    release: v0.1a
+    weakness_ids:
+      - NXW-002
+    surface: nixos
+    category: authentication
+    nix_unique: false
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: high
+    confidence: high
+    applicability: MaybeIncorrect
+    prevalence_tier: high
+    prevalence_gh_repos: 14
+    prevalence_gh_pct: 5.6
+    options:
+      - services.openssh.settings.PasswordAuthentication
+    source_patterns: []
+    default_value: true (when services.openssh.enable = true)
+    insecure_when: value == true
+    remediation_summary: Set `services.openssh.settings.PasswordAuthentication = false;`
+      and require SSH public keys or certificates.
+    context_overrides:
+      server: high
+      desktop: medium
+      vm: medium
+      container: medium
+      installer: n/a
+      builder: high
+    references:
+      cwe:
+        - CWE-287
+        - CWE-308
+        - CWE-521
+        - CWE-522
+      stig: []
+      cis: []
+      nist_800_53:
+        - AC-17
+        - IA-2
+        - IA-5
+    score_breakdown:
+      severity_w: 4
+      prevalence_w: 5
+      detectability_w: 5
+      fp_risk_w: 1.5
+      total_score: 66.67
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: 'H2 upstream default: 1/3 eval-pilot NixOS (n=3 caveat), 90.1% (118/131)
+      of SSH-enabling repos omit it, 5.6% explicit source.'
+  - id: NXS-DAEM-006
+    slug: nix-daemon/accept-flake-config
+    title: nix.settings.accept-flake-config blindly trusts nixConfig from third-party
+      flakes
+    milestone: M1
+    release: v0.1a
+    weakness_ids:
+      - NXW-167
+    surface: nix-daemon
+    category: nix-daemon
+    nix_unique: true
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: high
+    confidence: high
+    applicability: MachineApplicable
+    prevalence_tier: low
+    prevalence_gh_repos: 5
+    prevalence_gh_pct: 2.0
+    options:
+      - nix.settings.accept-flake-config
+      - nix.extraOptions
+    source_patterns:
+      - CLI flags `--accept-flake-config` or `accept-flake-config = true` in `nix.conf`
+        / CI scripts.
+    default_value: false (Nix 2.34 default; unset in NixOS default nix.settings)
+    insecure_when: value == true
+    remediation_summary: Set `nix.settings.accept-flake-config = false;` and declare the caches
+      you trust in `nix.settings.substituters` and `nix.settings.trusted-public-keys`.
+    context_overrides:
+      server: critical
+      desktop: high
+      vm: high
+      container: high
+      installer: high
+      builder: critical
+    references:
+      cwe:
+        - CWE-15
+        - CWE-250
+        - CWE-494
+        - CWE-829
+      stig: []
+      cis: []
+      nist_800_53:
+        - CM-6
+        - SI-7
+        - SR-3
+    score_breakdown:
+      severity_w: 4
+      prevalence_w: 3
+      detectability_w: 5
+      fp_risk_w: 1.0
+      total_score: 60.0
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: 2.0% corpus (5/250). Stays critical on server and builder/ci because CI
+      runners evaluate untrusted PR flakes.
+  - id: NXS-CTR-001
+    slug: containers/docker-rootful-group
+    title: Rootful Docker enabled with users in the docker group (root-equivalent)
+    milestone: M1
+    release: v0.1a
+    weakness_ids:
+      - NXW-124
+    surface: nixos
+    category: containers-virt
+    nix_unique: false
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: high
+    confidence: high
+    applicability: MaybeIncorrect
+    prevalence_tier: medium
+    prevalence_gh_repos: 27
+    prevalence_gh_pct: 10.8
+    options:
+      - virtualisation.docker.enable
+      - virtualisation.docker.rootless.enable
+      - users.users.<name>.extraGroups
+    source_patterns: []
+    default_value: enable = false; rootless.enable = false
+    insecure_when: virtualisation.docker.enable == true and rootless.enable == false
+      and any non-root user is in "docker" group
+    remediation_summary: Set `virtualisation.docker.enable = false;` and use `virtualisation.docker.rootless.enable
+      = true;` or `virtualisation.podman.enable = true;` instead; otherwise remove unprivileged
+      users from the `docker` group (`users.users.<name>.extraGroups`, `users.groups.docker.members`).
+    context_overrides:
+      server: high
+      desktop: high
+      vm: medium
+      container: n/a
+      installer: n/a
+      builder: high
+    references:
+      cwe:
+        - CWE-250
+        - CWE-269
+      stig: []
+      cis: []
+      nist_800_53:
+        - AC-6
+        - SC-2
+    score_breakdown:
+      severity_w: 4
+      prevalence_w: 4
+      detectability_w: 5
+      fp_risk_w: 1.5
+      total_score: 53.33
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: 10.8% corpus (27/250); 40.6% (13/32) spanned multiple files in source,
+      proving eval necessity.
+  - id: NXS-NET-001
+    slug: network/firewall-disabled
+    title: Host firewall disabled
+    milestone: M1
+    release: v0.1a
+    weakness_ids:
+      - NXW-026
+    surface: nixos
+    category: network-exposure
+    nix_unique: false
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: high
+    confidence: high
+    applicability: MaybeIncorrect
+    prevalence_tier: medium
+    prevalence_gh_repos: 28
+    prevalence_gh_pct: 11.2
+    options:
+      - networking.firewall.enable
+    source_patterns: []
+    default_value: 'true'
+    insecure_when: value == false
+    remediation_summary: Keep `networking.firewall.enable = true;` (optionally with
+      `networking.nftables.enable = true;`) and allow only required ports.
+    context_overrides:
+      server: critical
+      desktop: high
+      vm: medium
+      container: low
+      installer: high
+      builder: high
+    references:
+      cwe:
+        - CWE-1327
+        - CWE-284
+        - CWE-668
+      stig:
+        - V-268078
+        - V-268158
+      cis:
+        - 3.5.3
+      nist_800_53:
+        - SC-7
+    score_breakdown:
+      severity_w: 4
+      prevalence_w: 4
+      detectability_w: 5
+      fp_risk_w: 1.5
+      total_score: 53.33
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: 11.2% corpus (28/250). Downgraded to info when network_perimeter = 'external'
+      (with ref). STIG V-268078/V-268158 + CIS 3.5.3.
+  - id: NXS-SEC-002
+    slug: secrets/user-inline-password-hash
+    title: Inline user password hash exposed in Nix store or using weak hash scheme
+    milestone: M1
+    release: v0.1a
+    weakness_ids:
+      - NXW-101
+    surface: nixos
+    category: secrets
+    nix_unique: true
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: high
+    confidence: high
+    applicability: HasPlaceholders
+    prevalence_tier: medium
+    prevalence_gh_repos: 33
+    prevalence_gh_pct: 13.2
+    options:
+      - users.users.<name>.hashedPassword
+      - users.users.<name>.initialHashedPassword
+    source_patterns: []
+    default_value: 'null'
+    insecure_when: value != null (especially matching legacy crypt prefixes or MD5
+      "$1$"; also empty string "" allows passwordless login)
+    remediation_summary: Set `users.users.<name>.hashedPasswordFile` to a runtime file outside
+      /nix/store that holds a yescrypt (`$y$`) or SHA-512 (`$6$`) hash from mkpasswd, instead
+      of `users.users.<name>.hashedPassword`; lock an account that needs no password with `users.users.<name>.hashedPassword
+      = "!";`.
+    context_overrides:
+      server: high
+      desktop: high
+      vm: medium
+      container: high
+      installer: info
+      builder: high
+    references:
+      cwe:
+        - CWE-328
+        - CWE-522
+        - CWE-916
+      stig: []
+      cis: []
+      nist_800_53:
+        - IA-5
+        - SC-13
+    score_breakdown:
+      severity_w: 4
+      prevalence_w: 4
+      detectability_w: 5
+      fp_risk_w: 1.5
+      total_score: 53.33
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: '13.2% corpus (33/250: 47 inline_hash, 14 empty_hash). Covers Tier 1 secret/hashedPasswordFile
+      pairing; emits redacted digest metadata only.'
+  - id: NXS-SSH-001
+    slug: ssh/permit-root-login
+    title: SSH permits root login
+    milestone: M1
+    release: v0.1a
+    weakness_ids:
+      - NXW-001
+    surface: nixos
+    category: authentication
+    nix_unique: false
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: high
+    confidence: high
+    applicability: MaybeIncorrect
+    prevalence_tier: medium
+    prevalence_gh_repos: 25
+    prevalence_gh_pct: 10.0
+    options:
+      - services.openssh.settings.PermitRootLogin
+    source_patterns: []
+    default_value: '"prohibit-password" (when services.openssh.enable = true)'
+    insecure_when: value == "yes" (critical); the NixOS default "prohibit-password" (key-only
+      root login) is not reported
+    remediation_summary: Set `services.openssh.settings.PermitRootLogin = "no";` and
+      administer via a named sudo/doas user with key authentication.
+    context_overrides:
+      server: critical
+      desktop: high
+      vm: medium
+      container: medium
+      installer: n/a
+      builder: high
+    references:
+      cwe:
+        - CWE-1188
+        - CWE-250
+      stig:
+        - V-268137
+      cis:
+        - 5.2.10
+      nist_800_53:
+        - AC-6
+        - IA-2
+    score_breakdown:
+      severity_w: 4
+      prevalence_w: 4
+      detectability_w: 5
+      fp_risk_w: 1.5
+      total_score: 53.33
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: '10.0% corpus (25/250: 19 ''yes'', 17 ''prohibit-password''). STIG V-268137
+      (canonical 26.11 path overrides V1R3 rename) + CIS 5.2.10.'
+  - id: NXS-BOOT-001
+    slug: kernel-boot/systemd-boot-editor
+    title: systemd-boot kernel command-line editor enabled
+    milestone: M1
+    release: v0.1a
+    weakness_ids:
+      - NXW-043
+    surface: nixos
+    category: kernel-boot
+    nix_unique: false
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: medium
+    confidence: high
+    applicability: MaybeIncorrect
+    prevalence_tier: high
+    prevalence_gh_repos: 1
+    prevalence_gh_pct: 0.4
+    options:
+      - boot.loader.systemd-boot.editor
+    source_patterns: []
+    default_value: 'true'
+    insecure_when: boot.loader.systemd-boot.enable == true and boot.loader.systemd-boot.editor
+      == true
+    remediation_summary: Set `boot.loader.systemd-boot.editor = false;` (and pair
+      with UEFI Secure Boot and full-disk encryption).
+    context_overrides:
+      server: medium
+      desktop: high
+      vm: low
+      container: n/a
+      installer: n/a
+      builder: low
+    references:
+      cwe:
+        - CWE-1188
+        - CWE-284
+        - CWE-306
+      stig: []
+      cis: []
+      nist_800_53:
+        - AC-3
+        - CM-6
+        - SI-7
+    score_breakdown:
+      severity_w: 3
+      prevalence_w: 5
+      detectability_w: 5
+      fp_risk_w: 1.5
+      total_score: 50.0
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: 'H2 upstream default: 44.8% implicit-default candidates (112/113 systemd-boot
+      repos omit editor) vs 0.4% explicit source; 0/3 active in pilot (none enabled
+      systemd-boot).'
+  - id: NXS-DAEM-008
+    slug: nix-daemon/unsafe-native-code-eval
+    title: allow-unsafe-native-code-during-evaluation enabled in nix.settings
+    milestone: M1
+    release: v0.1a
+    weakness_ids:
+      - NXW-160
+    surface: nix-daemon
+    category: nix-daemon
+    nix_unique: true
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: critical
+    confidence: high
+    applicability: MachineApplicable
+    prevalence_tier: unknown
+    prevalence_gh_repos: null
+    prevalence_gh_pct: null
+    options:
+      - nix.settings.allow-unsafe-native-code-during-evaluation
+    source_patterns: []
+    default_value: false (Nix 2.34 default; unset in NixOS default nix.settings)
+    insecure_when: value == true
+    remediation_summary: Remove `nix.settings.allow-unsafe-native-code-during-evaluation` (the
+      default is false).
+    context_overrides:
+      server: critical
+      desktop: critical
+      vm: critical
+      container: critical
+      installer: high
+      builder: critical
+    references:
+      cwe:
+        - CWE-829
+        - CWE-94
+      stig: []
+      cis: []
+      nist_800_53:
+        - CM-7
+        - SI-7
+    score_breakdown:
+      severity_w: 5
+      prevalence_w: 2
+      detectability_w: 5
+      fp_risk_w: 1.0
+      total_score: 50.0
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: Unmeasured in Phase 5; deterministic critical boolean permitting arbitrary
+      native code execution during Nix evaluation.
+  - id: NXS-SSH-003
+    slug: ssh/kbd-interactive-auth
+    title: SSH permits keyboard-interactive authentication
+    milestone: M1
+    release: v0.1a
+    weakness_ids:
+      - NXW-003
+    surface: nixos
+    category: authentication
+    nix_unique: false
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: medium
+    confidence: high
+    applicability: MaybeIncorrect
+    prevalence_tier: high
+    prevalence_gh_repos: 0
+    prevalence_gh_pct: 0.0
+    options:
+      - services.openssh.settings.KbdInteractiveAuthentication
+    source_patterns: []
+    default_value: true (when services.openssh.enable = true)
+    insecure_when: value == true (without explicit MFA/OTP PAM requirement)
+    remediation_summary: Set `services.openssh.settings.KbdInteractiveAuthentication
+      = false;` unless explicitly required for PAM-based MFA (e.g., TOTP/OATH).
+    context_overrides:
+      server: medium
+      desktop: low
+      vm: low
+      container: medium
+      installer: n/a
+      builder: medium
+    references:
+      cwe:
+        - CWE-287
+        - CWE-308
+      stig: []
+      cis: []
+      nist_800_53:
+        - IA-2
+    score_breakdown:
+      severity_w: 3
+      prevalence_w: 5
+      detectability_w: 5
+      fp_risk_w: 1.5
+      total_score: 50.0
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: 'H2 upstream default: 2/3 projected eval-pilot NixOS hosts (2/2 SSH-enabling,
+      n=3 caveat) vs 0.0% source; promoted after Phase 5.3 repo-18 catch.'
+  - id: NXS-SSH-004
+    slug: ssh/permit-empty-passwords
+    title: SSH permits empty passwords
+    milestone: M1
+    release: v0.1a
+    weakness_ids:
+      - NXW-004
+    surface: nixos
+    category: authentication
+    nix_unique: false
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: critical
+    confidence: high
+    applicability: MachineApplicable
+    prevalence_tier: unknown
+    prevalence_gh_repos: null
+    prevalence_gh_pct: null
+    options:
+      - services.openssh.settings.PermitEmptyPasswords
+    source_patterns: []
+    default_value: 'unset in NixOS (OpenSSH upstream default: "no")'
+    insecure_when: value == true
+    remediation_summary: Set `services.openssh.settings.PermitEmptyPasswords = false;`
+      explicitly.
+    context_overrides:
+      server: critical
+      desktop: critical
+      vm: high
+      container: high
+      installer: n/a
+      builder: critical
+    references:
+      cwe:
+        - CWE-287
+        - CWE-306
+        - CWE-521
+      stig: []
+      cis:
+        - 5.2.11
+      nist_800_53:
+        - IA-2
+        - IA-5
+    score_breakdown:
+      severity_w: 5
+      prevalence_w: 2
+      detectability_w: 5
+      fp_risk_w: 1.0
+      total_score: 50.0
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: Unmeasured in Phase 5; deterministic critical SSH authentication bypass
+      mapped to CIS 5.2.11.
+  - id: NXS-SUP-008
+    slug: supply-chain/fake-placeholder-hash
+    title: Fetcher call uses empty or fake placeholder hash (lib.fakeHash / lib.fakeSha256)
+    milestone: M1
+    release: v0.1a
+    weakness_ids:
+      - NXW-206
+    surface: flake
+    category: supply-chain
+    nix_unique: true
+    detection: source
+    engine: rnix_cst
+    tier: default
+    severity: medium
+    confidence: high
+    applicability: HasPlaceholders
+    prevalence_tier: low
+    prevalence_gh_repos: 6
+    prevalence_gh_pct: 2.4
+    options: []
+    source_patterns:
+      - hash / sha256 / outputHash / vendorHash / cargoHash / npmDepsHash set to lib.fakeHash,
+        lib.fakeSha256, lib.fakeSha512, all-zeros literal, or ""
+    default_value: n/a
+    insecure_when: AST assigns fake/empty hash constant to a fetcher hash attribute
+    remediation_summary: Replace placeholder hashes with the exact verified SRI hash
+      (sha256-...).
+    context_overrides:
+      server: medium
+      desktop: medium
+      vm: low
+      container: medium
+      installer: low
+      builder: medium
+    references:
+      cwe:
+        - CWE-354
+        - CWE-494
+      stig: []
+      cis: []
+      nist_800_53:
+        - SI-7
+        - SR-3
+    score_breakdown:
+      severity_w: 3
+      prevalence_w: 3
+      detectability_w: 5
+      fp_risk_w: 1.0
+      total_score: 45.0
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: '2.4% corpus (6/250). Catches committed lib.fakeHash, lib.fakeSha256, or
+      empty hash placeholders. A `cargoHash` placeholder beside `cargoLock`, `cargoVendorDir`
+      or `cargoDeps` in the same attribute set is not reported (public dogfooding G35,
+      2026-12-29): buildRustPackage imports `cargoLock` before it reads `cargoHash`
+      (nixos-26.11 build-support/rust/build-rust-package), so the placeholder is never used.'
+  - id: NXS-AUTH-001
+    slug: auth/passwordless-sudo
+    title: Passwordless sudo enabled
+    milestone: M1
+    release: v0.1a
+    weakness_ids:
+      - NXW-011
+    surface: nixos
+    category: authentication
+    nix_unique: false
+    detection: hybrid
+    engine: hybrid
+    tier: default
+    severity: high
+    confidence: high
+    applicability: MaybeIncorrect
+    prevalence_tier: medium
+    prevalence_gh_repos: 56
+    prevalence_gh_pct: 22.4
+    options:
+      - security.sudo.wheelNeedsPassword
+      - security.sudo.extraRules
+      - security.sudo.extraConfig
+    source_patterns:
+      - NOPASSWD in security.sudo.extraConfig or options = [ "NOPASSWD" ] in security.sudo.extraRules
+    default_value: 'wheelNeedsPassword = true; option defaults: extraRules = [], extraConfig
+      = "" (evaluated config adds 2 default extraRules and TERMINFO/NIXOS_NO_CHECK
+      env_keep lines)'
+    insecure_when: wheelNeedsPassword == false or any extraRules entry specifies "NOPASSWD"
+      (or extraConfig contains NOPASSWD)
+    remediation_summary: On NixOS, set `security.sudo.wheelNeedsPassword = true;` and remove `NOPASSWD`
+      from `security.sudo.extraRules`, except for one fixed command that must run unattended.
+      On nix-darwin, which has no `wheelNeedsPassword` option, remove the `NOPASSWD` and `!authenticate`
+      lines from `security.sudo.extraConfig`, or limit them to one fixed command.
+    context_overrides:
+      server: high
+      desktop: high
+      vm: medium
+      container: low
+      installer: n/a
+      builder: medium
+    references:
+      cwe:
+        - CWE-250
+        - CWE-269
+        - CWE-306
+        - CWE-862
+      stig:
+        - V-268155
+        - V-268156
+      cis: []
+      nist_800_53:
+        - AC-6
+        - IA-11
+    score_breakdown:
+      severity_w: 4
+      prevalence_w: 4
+      detectability_w: 4
+      fp_risk_w: 1.5
+      total_score: 42.67
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: 22.4% corpus (56/250; 44.1% server vs 13.5% desktop, H9). STIG V-268155/V-268156.
+  - id: NXS-SUP-001
+    slug: supply-chain/nixconfig-privileged-keys
+    title: flake.nix nixConfig injects untrusted substituters, public keys, or sandbox
+      overrides
+    milestone: M1
+    release: v0.1a
+    weakness_ids:
+      - NXW-210
+    surface: flake
+    category: supply-chain
+    nix_unique: true
+    detection: source
+    engine: rnix_cst
+    tier: default
+    severity: high
+    confidence: high
+    applicability: MaybeIncorrect
+    prevalence_tier: medium
+    prevalence_gh_repos: 29
+    prevalence_gh_pct: 11.6
+    options: []
+    source_patterns:
+      - Top-level nixConfig attribute in flake.nix setting extra-substituters, substituters,
+        extra-trusted-public-keys, trusted-public-keys, require-sigs, sandbox, or
+        allow-unsafe-native-code-during-evaluation
+      - '`nixConfig` attrset in `flake.nix` defines keys such as `substituters`, `extra-substituters`,
+        `trusted-public-keys`, `extra-trusted-public-keys`, `extra-sandbox-paths`,
+        `sandbox`, `require-sigs`, `trusted-users`, `access-tokens`, or `allow-import-from-derivation`.'
+    default_value: unset
+    insecure_when: flake.nix nixConfig declares trust- or sandbox-affecting Nix settings
+    remediation_summary: 'Remove trust settings (substituters, trusted public keys, sandbox, require-sigs,
+      trusted-users, access tokens) from the flake''s `nixConfig` and document your cache instead:
+      each user who trusts it adds it on their own host with `nix.settings.extra-substituters`
+      and `nix.settings.extra-trusted-public-keys`, and keeps `nix.settings.accept-flake-config
+      = false;`.'
+    context_overrides:
+      server: high
+      desktop: high
+      vm: high
+      container: high
+      installer: medium
+      builder: critical
+    references:
+      cwe:
+        - CWE-15
+        - CWE-250
+        - CWE-347
+        - CWE-494
+        - CWE-829
+      stig: []
+      cis: []
+      nist_800_53:
+        - CM-6
+        - SI-7
+        - SR-3
+    score_breakdown:
+      severity_w: 4
+      prevalence_w: 4
+      detectability_w: 4
+      fp_risk_w: 1.5
+      total_score: 42.67
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: '11.6% corpus (29/250: 31 extra-substituters, 30 extra-trusted-public-keys).
+      Pure rnix-parser CST check on flake.nix.'
+  - id: NXS-AUTH-003
+    slug: auth/passwordless-doas
+    title: Passwordless doas enabled
+    milestone: M1
+    release: v0.1a
+    weakness_ids:
+      - NXW-013
+    surface: nixos
+    category: authentication
+    nix_unique: false
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: high
+    confidence: high
+    applicability: MaybeIncorrect
+    prevalence_tier: low
+    prevalence_gh_repos: 4
+    prevalence_gh_pct: 1.6
+    options:
+      - security.doas.wheelNeedsPassword
+      - security.doas.extraRules
+    source_patterns: []
+    default_value: security.doas.enable = false; wheelNeedsPassword = true
+    insecure_when: security.doas.enable == true and (wheelNeedsPassword == false or
+      any extraRules entry has noPass == true)
+    remediation_summary: Set `security.doas.wheelNeedsPassword = true;`, and remove `noPass =
+      true` from the `security.doas.extraRules` entries and `nopass` from the `security.doas.extraConfig`
+      rules that allow a shell or every command.
+    context_overrides:
+      server: high
+      desktop: high
+      vm: medium
+      container: low
+      installer: n/a
+      builder: medium
+    references:
+      cwe:
+        - CWE-250
+        - CWE-306
+      stig: []
+      cis: []
+      nist_800_53:
+        - AC-6
+        - IA-11
+    score_breakdown:
+      severity_w: 4
+      prevalence_w: 3
+      detectability_w: 5
+      fp_risk_w: 1.5
+      total_score: 40.0
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: 1.6% corpus (4/250); mirrors NXS-AUTH-001 for doas-based NixOS hosts.
+  - id: NXS-DAEM-005
+    slug: nix-daemon/untrusted-substituters
+    title: Untrusted or plain-HTTP substituters / trusted-substituters configured
+    milestone: M1
+    release: v0.1a
+    weakness_ids:
+      - NXW-158
+    surface: nix-daemon
+    category: nix-daemon
+    nix_unique: true
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: high
+    confidence: high
+    applicability: HasPlaceholders
+    prevalence_tier: medium
+    prevalence_gh_repos: 60
+    prevalence_gh_pct: 24.0
+    options:
+      - nix.settings.substituters
+      - nix.settings.trusted-substituters
+    source_patterns: []
+    default_value: 'substituters: ["https://cache.nixos.org/"]; trusted-substituters:
+      []'
+    insecure_when: any URL uses http://, or points to third-party/unknown hosts outside
+      https://cache.nixos.org/
+    remediation_summary: List only caches you trust in `nix.settings.substituters`, over HTTPS,
+      with their signing keys in `nix.settings.trusted-public-keys`; keep `nix.settings.trusted-substituters`
+      empty unless unprivileged users must pick caches themselves.
+    context_overrides:
+      server: high
+      desktop: medium
+      vm: medium
+      container: high
+      installer: medium
+      builder: high
+    references:
+      cwe:
+        - CWE-319
+        - CWE-354
+        - CWE-494
+        - CWE-829
+      stig: []
+      cis: []
+      nist_800_53:
+        - SA-9
+        - SC-8
+        - SI-7
+        - SR-3
+        - SR-4
+    score_breakdown:
+      severity_w: 4
+      prevalence_w: 4
+      detectability_w: 5
+      fp_risk_w: 2.0
+      total_score: 40.0
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: '24.0% corpus (60/250: 78 third-party, 5 plain-HTTP). Allowlist official
+      cache.nixos.org; flag plain http:// at critical and unknown third-party caches
+      at medium/high.'
+  - id: NXS-DAEM-009
+    slug: nix-daemon/sandbox-relaxed
+    title: Nix build sandbox set to "relaxed" permitting __noChroot escapes
+    milestone: M1
+    release: v0.1a
+    weakness_ids:
+      - NXW-156
+    surface: nix-daemon
+    category: nix-daemon
+    nix_unique: true
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: high
+    confidence: high
+    applicability: MaybeIncorrect
+    prevalence_tier: unknown
+    prevalence_gh_repos: null
+    prevalence_gh_pct: null
+    options:
+      - nix.settings.sandbox
+    source_patterns: []
+    default_value: 'true'
+    insecure_when: value == "relaxed"
+    remediation_summary: Set `nix.settings.sandbox = true;` and turn what needs the network into
+      fixed-output derivations.
+    context_overrides:
+      server: high
+      desktop: high
+      vm: medium
+      container: high
+      installer: medium
+      builder: critical
+    references:
+      cwe:
+        - CWE-265
+        - CWE-693
+      stig: []
+      cis: []
+      nist_800_53:
+        - CM-7
+        - SC-39
+        - SI-7
+    score_breakdown:
+      severity_w: 4
+      prevalence_w: 2
+      detectability_w: 5
+      fp_risk_w: 1.0
+      total_score: 40.0
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: Unmeasured in Phase 5; prerequisite for __noChroot = true (NXW-204) sandbox
+      escapes (3/250 hits recorded under NXW-155 source scan). Fires only on "relaxed"; boolean false is
+      NXS-DAEM-003 (mutually exclusive scopes).
+  - id: NXS-DSK-001
+    slug: desktop/display-manager-autologin
+    title: Display manager autologin enabled
+    milestone: M1
+    release: v0.1
+    weakness_ids:
+      - NXW-143
+    surface: nixos
+    category: desktop
+    nix_unique: false
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: high
+    confidence: high
+    applicability: MaybeIncorrect
+    prevalence_tier: medium
+    prevalence_gh_repos: 27
+    prevalence_gh_pct: 10.8
+    options:
+      - services.displayManager.autoLogin.enable
+      - services.displayManager.autoLogin.user
+    source_patterns: []
+    default_value: enable = false; user = null
+    insecure_when: autoLogin.enable == true and autoLogin.user != null
+    remediation_summary: Set `services.displayManager.autoLogin.enable = false;` and require user
+      authentication (or rely on disk encryption plus an immediate screen lock only where strictly
+      required).
+    context_overrides:
+      server: high
+      desktop: high
+      vm: low
+      container: n/a
+      installer: n/a
+      builder: info
+    references:
+      cwe:
+        - CWE-1392
+        - CWE-287
+        - CWE-306
+      stig:
+        - V-268172
+      cis: []
+      nist_800_53:
+        - AC-14
+        - AC-7
+        - IA-2
+    score_breakdown:
+      severity_w: 4
+      prevalence_w: 4
+      detectability_w: 5
+      fp_risk_w: 2.0
+      total_score: 40.0
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: 10.8% corpus (27/250). STIG V-268172 (canonical displayManager.autoLogin
+      fixes V1R3 typo).
+  - id: NXS-NET-003
+    slug: network/trusted-non-loopback-interfaces
+    title: Firewall trusts non-loopback network interfaces
+    milestone: M1
+    release: v0.1
+    weakness_ids:
+      - NXW-027
+    surface: nixos
+    category: network-exposure
+    nix_unique: false
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: high
+    confidence: high
+    applicability: MaybeIncorrect
+    prevalence_tier: medium
+    prevalence_gh_repos: 21
+    prevalence_gh_pct: 8.4
+    options:
+      - networking.firewall.trustedInterfaces
+    source_patterns: []
+    default_value: '[ "lo" ]'
+    insecure_when: contains any interface other than "lo" (especially physical/wireless/WAN
+      interfaces)
+    remediation_summary: Trust only `"lo"` in `networking.firewall.trustedInterfaces` (a VPN or
+      bridge interface only if it is required), and open single ports with `networking.firewall.interfaces.<name>.allowedTCPPorts`
+      instead.
+    context_overrides:
+      server: high
+      desktop: medium
+      vm: medium
+      container: low
+      installer: medium
+      builder: high
+    references:
+      cwe:
+        - CWE-284
+        - CWE-668
+      stig: []
+      cis: []
+      nist_800_53:
+        - SC-7
+    score_breakdown:
+      severity_w: 4
+      prevalence_w: 4
+      detectability_w: 5
+      fp_risk_w: 2.0
+      total_score: 40.0
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: 8.4% corpus (21/250). Flags interfaces beyond 'lo' (allowlist VPN/mesh
+      interfaces via context or inline ignore).
+  - id: NXS-NET-002
+    slug: network/openssh-open-firewall
+    title: OpenSSH opens firewall port globally by default
+    milestone: M1
+    release: v0.1
+    weakness_ids:
+      - NXW-030
+    surface: nixos
+    category: network-exposure
+    nix_unique: true
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: medium
+    confidence: high
+    applicability: MaybeIncorrect
+    prevalence_tier: high
+    prevalence_gh_repos: 24
+    prevalence_gh_pct: 9.6
+    options:
+      - services.openssh.openFirewall
+    source_patterns: []
+    default_value: 'true'
+    insecure_when: services.openssh.enable == true and services.openssh.openFirewall
+      == true
+    remediation_summary: Set `services.openssh.openFirewall = false;` and permit SSH
+      only on management/VPN interfaces via `networking.firewall.interfaces.<iface>.allowedTCPPorts`.
+    context_overrides:
+      server: medium
+      desktop: medium
+      vm: low
+      container: low
+      installer: info
+      builder: medium
+    references:
+      cwe:
+        - CWE-1188
+        - CWE-1327
+        - CWE-276
+        - CWE-284
+        - CWE-668
+      stig: []
+      cis: []
+      nist_800_53:
+        - CM-7
+        - SC-7
+    score_breakdown:
+      severity_w: 3
+      prevalence_w: 5
+      detectability_w: 5
+      fp_risk_w: 2.0
+      total_score: 37.5
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: 'H2 upstream default: 2/3 eval-pilot NixOS (n=3 caveat), 81.7% (107/131)
+      SSH repos omit it, 9.6% explicit source. Anchor for Tier 1 13 openFirewall=true
+      defaults.'
+  - id: NXS-AUTH-002
+    slug: auth/mutable-users
+    title: Mutable user accounts or passwordless login permitted
+    milestone: M1
+    release: v0.1
+    weakness_ids:
+      - NXW-015
+    surface: nixos
+    category: authentication
+    nix_unique: true
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: low
+    confidence: high
+    applicability: MaybeIncorrect
+    prevalence_tier: high
+    prevalence_gh_repos: 8
+    prevalence_gh_pct: 3.2
+    options:
+      - users.mutableUsers
+      - users.allowNoPasswordLogin
+      - security.loginDefs.settings.ENCRYPT_METHOD
+    source_patterns: []
+    default_value: mutableUsers = true; allowNoPasswordLogin = false; ENCRYPT_METHOD
+      = "YESCRYPT"
+    insecure_when: mutableUsers == true (info/low drift risk), allowNoPasswordLogin
+      == true (high), or ENCRYPT_METHOD not in ["YESCRYPT", "SHA512"]
+    remediation_summary: Set `users.mutableUsers = false;` and give each user a `users.users.<name>.hashedPasswordFile`
+      from sops-nix or agenix; keep `users.allowNoPasswordLogin = false;` and `security.loginDefs.settings.ENCRYPT_METHOD
+      = "YESCRYPT";` (both NixOS defaults).
+    context_overrides:
+      server: low
+      desktop: n/a
+      vm: low
+      container: low
+      installer: n/a
+      builder: low
+    references:
+      cwe:
+        - CWE-1392
+        - CWE-284
+        - CWE-306
+        - CWE-916
+      stig:
+        - V-268130
+        - V-268138
+      cis:
+        - 6.2.1
+      nist_800_53:
+        - AC-2
+        - AC-6
+        - CM-2
+        - IA-4
+        - IA-5
+    score_breakdown:
+      severity_w: 2
+      prevalence_w: 5
+      detectability_w: 5
+      fp_risk_w: 1.5
+      total_score: 33.33
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: 'H2 upstream default: 2/3 eval-pilot NixOS (n=3 caveat) vs 3.2% explicit
+      source. Escalates to high when allowNoPasswordLogin = true. STIG V-268130/V-268138
+      + CIS 6.2.1.'
+  - id: NXS-CTR-003
+    slug: containers/docker-oci-port-firewall-bypass
+    title: Docker OCI container backend published ports bypass NixOS firewall
+    milestone: M1
+    release: v0.1
+    weakness_ids:
+      - NXW-131
+    surface: nixos
+    category: containers-virt
+    nix_unique: true
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: high
+    confidence: high
+    applicability: MaybeIncorrect
+    prevalence_tier: low
+    prevalence_gh_repos: 8
+    prevalence_gh_pct: 3.2
+    options:
+      - virtualisation.oci-containers.backend
+      - virtualisation.oci-containers.containers.<name>.ports
+    source_patterns: []
+    default_value: backend = "podman"
+    insecure_when: backend == "docker" and any published port mapping omits a loopback
+      bind address (e.g. "8080:8080" instead of "127.0.0.1:8080:8080")
+    remediation_summary: Set `virtualisation.oci-containers.backend = "podman";` (the default
+      from `system.stateVersion` 22.05 on), or bind each port in `virtualisation.oci-containers.containers.<name>.ports`
+      to loopback (`"127.0.0.1:8080:80"`).
+    context_overrides:
+      server: high
+      desktop: medium
+      vm: medium
+      container: n/a
+      installer: n/a
+      builder: medium
+    references:
+      cwe:
+        - CWE-1327
+        - CWE-284
+      stig: []
+      cis: []
+      nist_800_53:
+        - CM-7
+        - SC-7
+    score_breakdown:
+      severity_w: 4
+      prevalence_w: 3
+      detectability_w: 4
+      fp_risk_w: 1.5
+      total_score: 32.0
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: 3.2% corpus (8/250); 33.3% (3/9) spanned multiple files in source.
+  - id: NXS-SUP-003
+    slug: supply-chain/missing-flake-lock-or-channels
+    title: Missing flake.lock or reliance on mutable Nix channels (<nixpkgs>)
+    milestone: M1
+    release: v0.1
+    weakness_ids:
+      - NXW-208
+    surface: flake
+    category: supply-chain
+    nix_unique: true
+    detection: hybrid
+    engine: hybrid
+    tier: default
+    severity: medium
+    confidence: high
+    applicability: HasPlaceholders
+    prevalence_tier: medium
+    prevalence_gh_repos: 43
+    prevalence_gh_pct: 17.2
+    options:
+      - nix.channel.enable
+      - nix.nixPath
+    source_patterns:
+      - flake.nix present without sibling flake.lock
+      - Angle-bracket lookup paths (<nixpkgs>, <nixos-config>) in production modules
+    default_value: 'nix.channel.enable: true'
+    insecure_when: flake.nix lacks flake.lock, or configuration relies on mutable
+      channels / <nixpkgs>
+    remediation_summary: Commit `flake.lock` for every flake. On flake-managed NixOS and nix-darwin
+      hosts set `nix.channel.enable = false;` and `nix.nixPath = [ "nixpkgs=${inputs.nixpkgs}"
+      ];`, and replace `<nixpkgs>` lookups with a flake input or a `builtins.fetchTarball` pinned
+      by `sha256`.
+    context_overrides:
+      server: medium
+      desktop: medium
+      vm: medium
+      container: medium
+      installer: low
+      builder: high
+    references:
+      cwe:
+        - CWE-1104
+        - CWE-829
+      stig: []
+      cis: []
+      nist_800_53:
+        - CM-2
+        - SR-3
+    score_breakdown:
+      severity_w: 3
+      prevalence_w: 4
+      detectability_w: 4
+      fp_risk_w: 1.5
+      total_score: 32.0
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: '17.2% corpus (43/250: 127 mutable <...> spath, 18 missing flake.lock).
+      Also drives Phase 3.4 static pre-fetch gate.'
+  - id: NXS-SUP-004
+    slug: supply-chain/unpinned-unhashed-fetcher
+    title: Unpinned or unhashed builtins.fetchTarball / builtins.fetchurl / builtins.fetchGit
+    milestone: M1
+    release: v0.1
+    weakness_ids:
+      - NXW-205
+    surface: flake
+    category: supply-chain
+    nix_unique: true
+    detection: source
+    engine: rnix_cst
+    tier: default
+    severity: high
+    confidence: high
+    applicability: HasPlaceholders
+    prevalence_tier: low
+    prevalence_gh_repos: 11
+    prevalence_gh_pct: 4.4
+    options: []
+    source_patterns:
+      - builtins.fetchTarball or builtins.fetchurl passed a bare string URL or attrset
+        lacking sha256
+      - builtins.fetchGit missing rev (or tracking a mutable branch ref without rev)
+      - '`builtins.fetchTarball`, `builtins.fetchGit`, or `builtins.fetchurl` missing
+        `sha256` (or `rev` for `fetchGit`).'
+    default_value: n/a
+    insecure_when: AST call lacks sha256 (tarball/url) or rev (fetchGit)
+    remediation_summary: 'Pin every evaluation-time fetch: give `builtins.fetchTarball` and `builtins.fetchurl`
+      a `sha256`, `builtins.fetchGit` a `rev`, and `builtins.fetchTree` a `narHash` or `rev`,
+      or make the source a locked flake input.'
+    context_overrides:
+      server: high
+      desktop: high
+      vm: medium
+      container: high
+      installer: medium
+      builder: high
+    references:
+      cwe:
+        - CWE-353
+        - CWE-494
+        - CWE-829
+      stig: []
+      cis: []
+      nist_800_53:
+        - SI-7
+        - SR-3
+        - SR-4
+    score_breakdown:
+      severity_w: 4
+      prevalence_w: 3
+      detectability_w: 4
+      fp_risk_w: 1.5
+      total_score: 32.0
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: '4.4% corpus (11/250: 12 fetchTarball, 9 fetchurl, 4 fetchGit). Pure rnix-parser
+      CST check; also feeds pre-fetch gate.'
+  - id: NXS-TLS-001
+    slug: crypto-tls/nginx-missing-force-ssl
+    title: nginx virtualHost served without forceSSL or onlySSL
+    milestone: M1
+    release: v0.1
+    weakness_ids:
+      - NXW-091
+    surface: nixos
+    category: crypto-tls
+    nix_unique: false
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: high
+    confidence: high
+    applicability: MaybeIncorrect
+    prevalence_tier: medium
+    prevalence_gh_repos: 26
+    prevalence_gh_pct: 10.4
+    options:
+      - services.nginx.virtualHosts.<name>.forceSSL
+      - services.nginx.virtualHosts.<name>.onlySSL
+      - services.nginx.virtualHosts.<name>.addSSL
+    source_patterns: []
+    default_value: forceSSL = false; onlySSL = false; addSSL = false
+    insecure_when: virtualHost has neither forceSSL == true nor onlySSL == true (and
+      no globalRedirect)
+    remediation_summary: Set `services.nginx.virtualHosts.<name>.forceSSL = true;` (or `onlySSL
+      = true;`) with `enableACME = true;` or your own certificate (`sslCertificate`, `sslCertificateKey`).
+    context_overrides:
+      server: high
+      desktop: low
+      vm: medium
+      container: medium
+      installer: n/a
+      builder: medium
+    references:
+      cwe:
+        - CWE-319
+      stig: []
+      cis: []
+      nist_800_53:
+        - SC-8
+    score_breakdown:
+      severity_w: 4
+      prevalence_w: 4
+      detectability_w: 4
+      fp_risk_w: 2.0
+      total_score: 32.0
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: 10.4% corpus (26/250; 26.5% server vs 0.0% desktop, H9). Skip localhost/ACME-only
+      vhosts.
+  - id: NXS-SEC-003
+    slug: secrets/readfile-or-path-literal
+    title: Secret file copied into Nix store via builtins.readFile or path literal
+    milestone: M1
+    release: v0.1a
+    weakness_ids:
+      - NXW-112
+    surface: nixos
+    category: secrets
+    nix_unique: true
+    detection: source
+    engine: rnix_cst
+    tier: default
+    severity: critical
+    confidence: medium
+    applicability: HasPlaceholders
+    prevalence_tier: low
+    prevalence_gh_repos: 12
+    prevalence_gh_pct: 4.8
+    options: []
+    source_patterns:
+      - builtins.readFile applied to paths named with secret/password/token/key/env/credentials
+        or under secrets/
+      - Unquoted path literal (e.g. ./secrets/foo) or "${./foo}" passed to *File/*Key/*Password
+        options instead of a quoted runtime string path "/run/secrets/foo"
+    default_value: n/a
+    insecure_when: AST contains builtins.readFile or path-literal copy/interpolation
+      targeting a secret-like filename
+    remediation_summary: Pass a quoted runtime path string such as `"/run/secrets/foo"`, managed
+      by sops-nix, agenix or systemd `LoadCredential`, instead of a path literal or `builtins.readFile`.
+    context_overrides:
+      server: critical
+      desktop: critical
+      vm: high
+      container: critical
+      installer: info
+      builder: critical
+    references:
+      cwe:
+        - CWE-200
+        - CWE-276
+        - CWE-522
+      stig: []
+      cis: []
+      nist_800_53:
+        - AC-3
+        - SC-28
+    score_breakdown:
+      severity_w: 5
+      prevalence_w: 3
+      detectability_w: 4
+      fp_risk_w: 2.0
+      total_score: 30.0
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: '4.8% corpus (12/250: 13 readFile, 8 interpolated path). Uses rnix-parser
+      CST sink rules + H1 key-scoped entropy/token filters (not naive S1/S3). colmena
+      `deployment.keys.<name>.keyFile` (decided 2026-12-29, public dogfooding G24,
+      low-FP priority): colmena applies `toString` and reads the file at deploy time
+      (colmena v0.6.0 options.nix), so a bare path literal is reported only in a flake
+      hive (a flake.nix in the file''s directory or above: flake evaluation copies the
+      repository into the store, colmena manual Secrets § Flakes); "${./x}" is reported
+      in any hive. Not plaintext secrets either (fresh held-out slice, 2026-12-29): every
+      match of a path with `${…}` components that is ciphertext (sops metadata is read
+      from the file''s end too); in a flake, a file the repository lacks (flake evaluation
+      copies only tracked files); keyboard `key` names (`key_bindings`); code and assets
+      by extension given to a secret-named option. Shared with the NXS-SEC-004 source
+      leg; its eval leg skips ciphertext by extension and paths missing from the store.'
+  - id: NXS-SSH-005
+    slug: ssh/use-pam-disabled
+    title: OpenSSH PAM integration disabled (UsePAM = false)
+    milestone: M1
+    release: v0.1a
+    weakness_ids:
+      - NXW-024
+    surface: nixos
+    category: authentication
+    nix_unique: false
+    detection: eval
+    engine: rego_v1
+    tier: compliance
+    severity: high
+    confidence: high
+    applicability: MaybeIncorrect
+    prevalence_tier: unknown
+    prevalence_gh_repos: null
+    prevalence_gh_pct: null
+    options:
+      - services.openssh.enable
+      - services.openssh.settings.UsePAM
+    source_patterns: []
+    default_value: services.openssh.enable = false; UsePAM = true (when enabled)
+    insecure_when: services.openssh.enable == true and services.openssh.settings.UsePAM
+      == false
+    remediation_summary: Keep `services.openssh.settings.UsePAM = true;` (with `services.openssh.settings.PasswordAuthentication
+      = false;` for key- or MFA-only logins).
+    context_overrides:
+      server: high
+      desktop: medium
+      vm: medium
+      container: medium
+      installer: n/a
+      builder: high
+    references:
+      cwe:
+        - CWE-287
+      stig:
+        - V-268159
+        - V-268176
+      cis:
+        - 5.2.20
+      nist_800_53:
+        - IA-2
+        - IA-8
+        - MA-4
+    score_breakdown:
+      severity_w: 4
+      prevalence_w: 2
+      detectability_w: 5
+      fp_risk_w: 1.5
+      total_score: 26.67
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: STIG V-268159/V-268176 (canonical bool UsePAM = true fixes V1R3 string
+      typo) + CIS 5.2.20.
+  - id: NXS-CTR-002
+    slug: containers/docker-tcp-socket
+    title: Docker daemon exposed over TCP socket
+    milestone: M1
+    release: v0.1
+    weakness_ids:
+      - NXW-125
+    surface: nixos
+    category: containers-virt
+    nix_unique: false
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: critical
+    confidence: high
+    applicability: MaybeIncorrect
+    prevalence_tier: rare
+    prevalence_gh_repos: 0
+    prevalence_gh_pct: 0.0
+    options:
+      - virtualisation.docker.listenOptions
+      - virtualisation.docker.daemon.settings.hosts
+    source_patterns: []
+    default_value: listenOptions = [ "/run/docker.sock" ]; daemon.settings.hosts =
+      [ "fd://" ]
+    insecure_when: any entry matches tcp:// or an IP:port listener (critical if tlsverify
+      != true)
+    remediation_summary: Keep `virtualisation.docker.listenOptions = [ "/run/docker.sock" ];`
+      (the default) and no TCP entry in `virtualisation.docker.daemon.settings.hosts`. For remote
+      access use SSH (`DOCKER_HOST=ssh://…`), or set `virtualisation.docker.daemon.settings.tlsverify
+      = true;` with client certificates.
+    context_overrides:
+      server: critical
+      desktop: critical
+      vm: high
+      container: n/a
+      installer: n/a
+      builder: critical
+    references:
+      cwe:
+        - CWE-306
+        - CWE-668
+      stig: []
+      cis: []
+      nist_800_53:
+        - AC-3
+        - IA-2
+        - SC-8
+    score_breakdown:
+      severity_w: 5
+      prevalence_w: 1
+      detectability_w: 5
+      fp_risk_w: 1.0
+      total_score: 25.0
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: 0.0% corpus (rare); deterministic critical remote root-equivalent Docker
+      socket exposure.
+  - id: NXS-DAEM-004
+    slug: nix-daemon/require-sigs-disabled
+    title: Binary cache signature verification disabled (nix.settings.require-sigs
+      = false)
+    milestone: M1
+    release: v0.1a
+    weakness_ids:
+      - NXW-157
+    surface: nix-daemon
+    category: nix-daemon
+    nix_unique: true
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: critical
+    confidence: high
+    applicability: MachineApplicable
+    prevalence_tier: rare
+    prevalence_gh_repos: 1
+    prevalence_gh_pct: 0.4
+    options:
+      - nix.settings.require-sigs
+    source_patterns: []
+    default_value: 'true'
+    insecure_when: value == false
+    remediation_summary: Keep `nix.settings.require-sigs = true;` (the default) and list the signing
+      keys of private caches in `nix.settings.trusted-public-keys`.
+    context_overrides:
+      server: critical
+      desktop: critical
+      vm: critical
+      container: critical
+      installer: high
+      builder: critical
+    references:
+      cwe:
+        - CWE-347
+        - CWE-353
+        - CWE-354
+        - CWE-494
+      stig:
+        - V-268154
+      cis: []
+      nist_800_53:
+        - CM-14
+        - SI-7
+        - SR-11
+        - SR-3
+        - SR-4
+    score_breakdown:
+      severity_w: 5
+      prevalence_w: 1
+      detectability_w: 5
+      fp_risk_w: 1.0
+      total_score: 25.0
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: 0.4% corpus (1/250). One of only 2 Nix-specific STIG V1R3 controls (V-268154).
+      Forbidden from inline suppression in strict CI policy (Phase 4.1).
+  - id: NXS-SEC-004
+    slug: secrets/secret-file-types-path
+    title: Secret *File/*Path option accepts types.path and copies file into Nix store
+      (Tier 2 template)
+    milestone: M1
+    release: v0.1
+    weakness_ids:
+      - NXW-119
+    surface: nixos
+    category: secrets
+    nix_unique: true
+    detection: hybrid
+    engine: hybrid
+    tier: default
+    severity: high
+    confidence: medium
+    applicability: HasPlaceholders
+    prevalence_tier: low
+    prevalence_gh_repos: 5
+    prevalence_gh_pct: 2.0
+    options:
+      - services.kanidm.provision.adminPasswordFile
+      - services.kanidm.provision.idmAdminPasswordFile
+      - services.discourse.mail.incoming.apiKeyFile
+      - services.redis.servers.<name>.requirePassFile
+      - services.redis.servers.<name>.masterAuthFile
+      - services.limesurvey.encryptionKeyFile
+      - services.limesurvey.encryptionNonceFile
+      - services.writefreely.email.smtpPasswordFile
+      - services.zwave-js.secretsConfigFile
+    source_patterns:
+      - Passing an unquoted Nix path literal (e.g. ./secret, /abs/path) instead of
+        a quoted runtime path string to any *File / *KeyFile / *PasswordFile option
+    default_value: null (varies; secretsConfigFile is required)
+    insecure_when: evaluated value is a path under /nix/store/ (or AST node is a path
+      literal rather than a string)
+    remediation_summary: Pass a quoted runtime path string (`"/run/secrets/…"`) managed by sops-nix,
+      agenix or systemd credentials, never a Nix path, `pkgs.writeText` or `builtins.toFile`.
+      In nixpkgs modules, type such options `types.externalPath` or `types.pathWith { inStore
+      = false; }`.
+    context_overrides:
+      server: high
+      desktop: high
+      vm: high
+      container: high
+      installer: info
+      builder: high
+    references:
+      cwe:
+        - CWE-312
+        - CWE-732
+      stig: []
+      cis: []
+      nist_800_53:
+        - IA-5
+        - SC-28
+    score_breakdown:
+      severity_w: 4
+      prevalence_w: 3
+      detectability_w: 4
+      fp_risk_w: 2.0
+      total_score: 24.0
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: '2.0% corpus (5/250, 17 matches). Tier 2 metadata-driven generic template
+      covering 299 NixOS secret *File/*Path options accepting types.path (excl. apply=toString/externalPath).
+      Store files that hold no secret are not reported (decided 2026-12-29, public dogfooding
+      G26, low-FP priority): a store file defined only by nixpkgs modules (gitea database.passwordFile
+      = mkDefault writeTextFile of database.password) when the option its name points at
+      (passwordFile -> password) is empty or defined only by nixpkgs; and an environmentFile
+      whose text is written out in the source with no secret-like assignment, token or interpolated
+      line. A module default written from a value set in the configuration is still reported.
+      The default of a disabled service is not reported either (fresh held-out slice, 2026-12-29):
+      the nearest enclosing `enable` is false and only the option default or nixpkgs modules
+      define the value (the Prometheus ecoflow exporter''s `/etc/ecoflow-*` Nix-path defaults).'
+  - id: NXS-SUP-007
+    slug: supply-chain/insecure-input-transport
+    title: Flake input or fetcher URL uses unencrypted transport (http://, git://)
+    milestone: M1
+    release: v0.1
+    weakness_ids:
+      - NXW-207
+    surface: flake
+    category: supply-chain
+    nix_unique: true
+    detection: source
+    engine: rnix_cst
+    tier: default
+    severity: medium
+    confidence: high
+    applicability: MachineApplicable
+    prevalence_tier: medium
+    prevalence_gh_repos: 24
+    prevalence_gh_pct: 9.6
+    options: []
+    source_patterns:
+      - flake.nix inputs.*.url starting with "http://" or "git://"
+      - fetchurl / builtins.fetchTarball / builtins.fetchurl URLs using "http://"
+      - '`inputs.<name>.url` uses `http://` or `git://`.'
+    default_value: n/a
+    insecure_when: URL literal uses unencrypted http:// or git:// scheme (excluding
+      localhost/127.0.0.1)
+    remediation_summary: Use `https://` (or `ssh://` for authenticated Git) in flake input and
+      fetcher URLs, and check content hashes and `flake.lock`.
+    context_overrides:
+      server: medium
+      desktop: medium
+      vm: medium
+      container: medium
+      installer: low
+      builder: high
+    references:
+      cwe:
+        - CWE-1395
+        - CWE-319
+        - CWE-353
+        - CWE-494
+      stig: []
+      cis: []
+      nist_800_53:
+        - SC-8
+        - SI-7
+        - SR-4
+    score_breakdown:
+      severity_w: 3
+      prevalence_w: 4
+      detectability_w: 4
+      fp_risk_w: 2.0
+      total_score: 24.0
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: 9.6% corpus (24/250). Scoped strictly to inputs.<name>.url and fetcher
+      url attributes (drops raw doc/comment URL noise flagged in Phase 5.2).
+  - id: NXS-TLS-002
+    slug: crypto-tls/ssh-weak-crypto
+    title: SSH configured with weak ciphers, KEX algorithms, or MACs
+    milestone: M1
+    release: v0.1
+    weakness_ids:
+      - NXW-096
+    surface: nixos
+    category: crypto-tls
+    nix_unique: false
+    detection: eval
+    engine: rego_v1
+    tier: compliance
+    severity: medium
+    confidence: high
+    applicability: MaybeIncorrect
+    prevalence_tier: unknown
+    prevalence_gh_repos: null
+    prevalence_gh_pct: null
+    options:
+      - services.openssh.settings.Ciphers
+      - services.openssh.settings.KexAlgorithms
+      - services.openssh.settings.Macs
+    source_patterns: []
+    default_value: modern PQ-hybrid KEX, AEAD/CTR Ciphers, ETM MACs
+    insecure_when: any list contains weak legacy algorithms (cbc, arcfour, 3des, group1-sha1,
+      group14-sha1, hmac-md5, hmac-sha1, umac-64)
+    remediation_summary: Remove `services.openssh.settings.Ciphers`, `services.openssh.settings.KexAlgorithms`
+      and `services.openssh.settings.Macs` to use the NixOS defaults, which contain none of the
+      weak algorithms, or list only algorithms from those defaults.
+    context_overrides:
+      server: medium
+      desktop: medium
+      vm: low
+      container: low
+      installer: n/a
+      builder: medium
+    references:
+      cwe:
+        - CWE-326
+        - CWE-327
+        - CWE-328
+        - CWE-757
+      stig:
+        - V-268089
+        - V-268157
+      cis:
+        - 5.2.13
+        - 5.2.14
+        - 5.2.15
+      nist_800_53:
+        - AC-17
+        - MA-4
+        - SC-12
+        - SC-13
+        - SC-23
+        - SC-8
+    score_breakdown:
+      severity_w: 3
+      prevalence_w: 2
+      detectability_w: 5
+      fp_risk_w: 1.5
+      total_score: 20.0
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: STIG V-268089/V-268157 (canonical settings.Ciphers/Macs fix V1R3 typos)
+      + CIS 5.2.13/5.2.14/5.2.15.
+  - id: NXS-DAEM-007
+    slug: nix-daemon/extra-options-bypass
+    title: nix.extraOptions appends raw nix.conf directives bypassing structured checks
+    milestone: M1
+    release: v0.1
+    weakness_ids:
+      - NXW-165
+    surface: nix-daemon
+    category: nix-daemon
+    nix_unique: true
+    detection: hybrid
+    engine: hybrid
+    tier: strict
+    severity: medium
+    confidence: medium
+    applicability: MaybeIncorrect
+    prevalence_tier: medium
+    prevalence_gh_repos: 42
+    prevalence_gh_pct: 16.8
+    options:
+      - nix.extraOptions
+    source_patterns:
+      - Raw key = value lines inside nix.extraOptions disabling sandbox, require-sigs,
+        filter-syscalls, or expanding trusted-users / substituters / trusted-public-keys
+    default_value: '""'
+    insecure_when: extraOptions contains security-weakening nix.conf directives (or
+      any directive duplicating nix.settings)
+    remediation_summary: Move each directive from `nix.extraOptions` to `nix.settings.<key>`,
+      so module merging and the checks see it; `!include` only a runtime file outside /nix/store
+      (for example access tokens from sops-nix or agenix).
+    context_overrides:
+      server: medium
+      desktop: low
+      vm: low
+      container: medium
+      installer: info
+      builder: medium
+    references:
+      cwe:
+        - CWE-1188
+        - CWE-693
+      stig: []
+      cis: []
+      nist_800_53:
+        - CM-2
+        - CM-6
+    score_breakdown:
+      severity_w: 3
+      prevalence_w: 4
+      detectability_w: 3
+      fp_risk_w: 2.0
+      total_score: 18.0
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: '16.8% corpus (42/250: 32 security directives, 24 general). Parses raw
+      nix.conf text to catch structured-option bypasses. Fresh held-out slice (2026-12-29,
+      low-FP priority; maintainer to confirm): a duplicate is a key the configuration sets in
+      nix.settings, not a nixpkgs default (`experimental-features = [ ]`); `builders` counts
+      only as a duplicate (a deliberate trust choice, as `nix.buildMachines`); `secret-key-files`
+      is not reported when every key is a runtime path outside the store; a sops-nix template
+      (`sops.templates`) is a runtime include, and `"…"` strings keep their interpolations for
+      the include check.'
+  - id: NXS-SEC-005
+    slug: secrets/writetext-inline-secret
+    title: Secret written to Nix store via pkgs.writeText, writeTextFile, or writeShellScript*
+    milestone: M1
+    release: v0.1
+    weakness_ids:
+      - NXW-114
+    surface: nixos
+    category: secrets
+    nix_unique: true
+    detection: source
+    engine: rnix_cst
+    tier: default
+    severity: high
+    confidence: medium
+    applicability: HasPlaceholders
+    prevalence_tier: low
+    prevalence_gh_repos: 4
+    prevalence_gh_pct: 1.6
+    options: []
+    source_patterns:
+      - Calls to pkgs.writeText, writeTextFile, writeShellScript, writeShellScriptBin,
+        writeScript, or writeScriptBin whose body contains secret-like literals (API
+        keys, passwords, private keys, bearer tokens)
+    default_value: n/a
+    insecure_when: AST body of store-writing helper contains secret-like literal or
+      interpolated secret
+    remediation_summary: Make the script read the secret at run time (`"$CREDENTIALS_DIRECTORY/<id>"`
+      with systemd `LoadCredential`, or `/run/secrets/…`) instead of embedding it.
+    context_overrides:
+      server: high
+      desktop: high
+      vm: medium
+      container: high
+      installer: info
+      builder: high
+    references:
+      cwe:
+        - CWE-256
+        - CWE-312
+        - CWE-798
+      stig: []
+      cis: []
+      nist_800_53:
+        - IA-5
+        - SC-28
+    score_breakdown:
+      severity_w: 4
+      prevalence_w: 3
+      detectability_w: 3
+      fp_risk_w: 2.0
+      total_score: 18.0
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: 1.6% corpus (4/250, 18 matches). Requires H1 token regex or key-scoped
+      entropy (H >= 4.2-4.5) to avoid prose/config FPs.
+  - id: NXS-NET-004
+    slug: network/wildcard-bind-exposed
+    title: Service binds wildcard address while exposed by firewall or weak auth (Tier
+      2 template)
+    milestone: M1
+    release: v0.1
+    weakness_ids:
+      - NXW-031
+      - NXW-032
+      - NXW-033
+      - NXW-034
+    surface: nixos
+    category: network-exposure
+    nix_unique: false
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: high
+    confidence: medium
+    applicability: MaybeIncorrect
+    prevalence_tier: unknown
+    prevalence_gh_repos: null
+    prevalence_gh_pct: null
+    options:
+      - services.prometheus.listenAddress
+      - services.prometheus.port
+      - services.postgresql.enableTCPIP
+      - services.postgresql.settings.listen_addresses
+      - services.postgresql.authentication
+      - services.redis.servers.<name>.bind
+      - services.redis.servers.<name>.requirePassFile
+      - services.redis.servers.<name>.openFirewall
+      - services.ollama.host
+      - services.ollama.openFirewall
+    source_patterns: []
+    default_value: '"0.0.0.0"'
+    insecure_when: services.prometheus.enable == true and listenAddress in ["0.0.0.0",
+      "::", ""], without webConfigFile, and the firewall admits the port (firewall off, the
+      port in allowedTCPPorts / allowedTCPPortRanges, or a trusted interface other than lo);
+      likewise for the PostgreSQL, Redis and Ollama entries
+    remediation_summary: 'Per service: set `services.prometheus.listenAddress = "127.0.0.1";`
+      or a `services.prometheus.webConfigFile` with basic auth; replace `trust` host lines in
+      `services.postgresql.authentication` with `scram-sha-256`; leave `services.redis.servers.<name>.settings.protected-mode`
+      unset (Redis keeps it on) or set `services.redis.servers.<name>.requirePassFile`; keep `services.ollama.host
+      = "127.0.0.1";`. Open a port only on the interface that needs it (`networking.firewall.interfaces.<name>.allowedTCPPorts`).'
+    context_overrides:
+      server: high
+      desktop: medium
+      vm: medium
+      container: medium
+      installer: low
+      builder: high
+    references:
+      cwe:
+        - CWE-306
+        - CWE-328
+        - CWE-668
+      stig: []
+      cis: []
+      nist_800_53:
+        - AC-3
+        - IA-2
+        - IA-5
+        - SC-7
+    score_breakdown:
+      severity_w: 4
+      prevalence_w: 2
+      detectability_w: 4
+      fp_risk_w: 2.0
+      total_score: 16.0
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: 'Tier 2 metadata-driven generic template joining 193 NixOS wildcard listen/bind
+      defaults (0.0.0.0, ::, *) with firewall exposure / auth checks (e.g., Prometheus,
+      PostgreSQL, Redis, Ollama). Fresh held-out slice (2026-12-29): insecure_when now states
+      the exposure half the title and rule always required (maintainer to confirm), and a
+      trusted interface other than lo counts as exposure: the firewall accepts all its traffic
+      (services/networking/firewall.nix, firewall-iptables.nix and firewall-nftables.nix;
+      the module sets trustedInterfaces = [ "lo" ]). Medium when reachable only over overlay,
+      VPN or bridge interfaces (as NXS-NET-003). Interface-scoped openings of one port stay
+      deliberate. Prometheus checked at nixos-26.11@a70507a5bf7d
+      (services/monitoring/prometheus/default.nix): listenAddress types.str default "0.0.0.0",
+      port types.port default 9090, --web.listen-address=<listenAddress>:<port>, no
+      openFirewall.'
+  - id: NXS-SUP-006
+    slug: supply-chain/direnv-use-flake-autoload
+    title: direnv use flake auto-reloads modified flake.nix without re-authorization
+    milestone: M1
+    release: v0.1
+    weakness_ids:
+      - NXW-213
+    surface: flake
+    category: supply-chain
+    nix_unique: true
+    detection: source
+    engine: companion
+    tier: strict
+    severity: high
+    confidence: medium
+    applicability: Unspecified
+    prevalence_tier: medium
+    prevalence_gh_repos: 58
+    prevalence_gh_pct: 23.2
+    options: []
+    source_patterns:
+      - '`.envrc` contains `use flake` or `use nix` (especially pointing at remote
+        flake URIs like `github:...` or with `--impure` / `--accept-flake-config`).'
+    default_value: direnv blocks .envrc until allowed; once allowed, nix-direnv auto-reloads
+      changed flake.nix/flake.lock
+    insecure_when: '`.envrc` loads a Nix environment (`use flake` / `use nix`) from a remote flake
+      reference, or passes `--impure` or `--accept-flake-config`; a plain local `use flake` is
+      not reported'
+    remediation_summary: Use a plain local `use flake` in `.envrc`, without `--impure` or `--accept-flake-config`.
+      For a remote flake, pin a commit (`use flake github:owner/repo/<rev>`) and review each update
+      before `direnv allow`.
+    context_overrides:
+      server: low
+      desktop: high
+      vm: medium
+      container: low
+      installer: n/a
+      builder: high
+    references:
+      cwe:
+        - CWE-284
+        - CWE-494
+        - CWE-829
+      stig: []
+      cis: []
+      nist_800_53:
+        - CM-3
+        - SI-7
+        - SR-3
+    score_breakdown:
+      severity_w: 4
+      prevalence_w: 4
+      detectability_w: 3
+      fp_risk_w: 3.0
+      total_score: 16.0
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: 23.2% corpus (58/250, 73 .envrc files). Companion-file rule gated behind
+      --scan-companions (Phase 4.1/4.3); strict tier pending FP audit.
+  - id: NXS-LOG-001
+    slug: logging-audit/auditd-disabled
+    title: Linux Audit daemon (auditd) disabled
+    milestone: M1
+    release: v0.1
+    weakness_ids:
+      - NXW-080
+    surface: nixos
+    category: logging-audit
+    nix_unique: false
+    detection: eval
+    engine: rego_v1
+    tier: compliance
+    severity: medium
+    confidence: high
+    applicability: MaybeIncorrect
+    prevalence_tier: unknown
+    prevalence_gh_repos: null
+    prevalence_gh_pct: null
+    options:
+      - security.auditd.enable
+    source_patterns: []
+    default_value: 'false'
+    insecure_when: value == false
+    remediation_summary: Set `security.auditd.enable = true;` and configure disk-space actions
+      in `security.auditd.settings`.
+    context_overrides:
+      server: medium
+      desktop: low
+      vm: low
+      container: n/a
+      installer: n/a
+      builder: medium
+    references:
+      cwe:
+        - CWE-778
+      stig:
+        - V-268080
+        - V-268090
+      cis:
+        - 4.1.2
+        - 4.1.3
+      nist_800_53:
+        - AU-12
+        - AU-2
+        - AU-3
+        - AU-9
+        - SI-4
+    score_breakdown:
+      severity_w: 3
+      prevalence_w: 2
+      detectability_w: 5
+      fp_risk_w: 2.0
+      total_score: 15.0
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: Unmeasured in Phase 5; STIG V-268080/V-268090 + CIS 4.1.2/4.1.3. Opt-in
+      compliance tier.
+  - id: NXS-SUP-005
+    slug: supply-chain/devshell-shellhook-remote-exec
+    title: devShell shellHook executes remote code or modifies user dotfiles/SSH
+    milestone: M1
+    release: v0.1
+    weakness_ids:
+      - NXW-211
+    surface: flake
+    category: supply-chain
+    nix_unique: false
+    detection: source
+    engine: rnix_cst
+    tier: default
+    severity: critical
+    confidence: medium
+    applicability: Unspecified
+    prevalence_tier: rare
+    prevalence_gh_repos: 0
+    prevalence_gh_pct: 0.0
+    options: []
+    source_patterns:
+      - '`shellHook` contains `curl|sh`, `wget|bash`, `eval $(curl ...)`, or writes
+        to `~/.ssh`, `~/.bashrc`, `~/.zshrc`, `~/.config/direnv`, or `~/.aws`.'
+      - '`shellHook` runs `git config --global` or installs unpinned packages via
+        `pip`/`npm`/`cargo` from network.'
+    default_value: '""'
+    insecure_when: '`shellHook` fetches and executes remote scripts/binaries without
+      hash verification or modifies user-global security/shell files.'
+    remediation_summary: 'Package tools in the devShell''s `packages` or `nativeBuildInputs` with
+      pinned hashes, and keep `shellHook` local and idempotent: no downloads piped into a shell,
+      no writes to the user''s dotfiles.'
+    context_overrides:
+      server: critical
+      desktop: critical
+      vm: high
+      container: high
+      installer: high
+      builder: critical
+    references:
+      cwe:
+        - CWE-494
+        - CWE-829
+        - CWE-94
+      stig: []
+      cis: []
+      nist_800_53:
+        - CM-7
+        - SI-7
+        - SR-3
+    score_breakdown:
+      severity_w: 5
+      prevalence_w: 1
+      detectability_w: 3
+      fp_risk_w: 1.0
+      total_score: 15.0
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: 0.0% corpus (rare); critical devShell supply-chain rule matching curl|sh,
+      wget|bash, or writes to ~/.ssh, ~/.bashrc, ~/.config/direnv.
+  - id: NXS-LOG-002
+    slug: logging-audit/kernel-audit-rules
+    title: Kernel audit subsystem disabled or lacks rules
+    milestone: M1
+    release: v0.1
+    weakness_ids:
+      - NXW-081
+    surface: nixos
+    category: logging-audit
+    nix_unique: false
+    detection: eval
+    engine: rego_v1
+    tier: compliance
+    severity: medium
+    confidence: medium
+    applicability: HasPlaceholders
+    prevalence_tier: unknown
+    prevalence_gh_repos: null
+    prevalence_gh_pct: null
+    options:
+      - security.audit.enable
+      - security.audit.rules
+      - security.audit.failureMode
+    source_patterns: []
+    default_value: enable = false; rules = []; failureMode = "printk"
+    insecure_when: security.audit.enable == false or security.audit.rules == []
+    remediation_summary: Set `security.audit.enable = true;` and add identity, privilege and configuration
+      watch rules to `security.audit.rules`.
+    context_overrides:
+      server: medium
+      desktop: low
+      vm: low
+      container: n/a
+      installer: n/a
+      builder: medium
+    references:
+      cwe:
+        - CWE-778
+      stig:
+        - V-268080
+        - V-268091
+        - V-268094
+        - V-268095
+        - V-268096
+        - V-268097
+        - V-268098
+        - V-268099
+        - V-268100
+        - V-268119
+        - V-268148
+        - V-268163
+        - V-268164
+        - V-268165
+        - V-268166
+        - V-268167
+      cis:
+        - 4.1.18
+        - 4.1.3
+      nist_800_53:
+        - AU-12
+        - AU-2
+        - AU-3
+        - AU-5
+        - SI-4
+    score_breakdown:
+      severity_w: 3
+      prevalence_w: 2
+      detectability_w: 3
+      fp_risk_w: 2.0
+      total_score: 9.0
+    selection_basis: strategic_compliance
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: Highest single STIG V1R3 multiplier in catalog (16 V-IDs) + CIS 4.1.3/4.1.18.
+      Bounded parser over security.audit.rules strings; opt-in compliance tier.
+  - id: NXS-SEC-006
+    slug: secrets/etc-text-inline-secret
+    title: Secret embedded in environment.etc.<name>.text (world-readable store backing)
+    milestone: M1
+    release: v0.1
+    weakness_ids:
+      - NXW-113
+    surface: nixos
+    category: secrets
+    nix_unique: true
+    detection: hybrid
+    engine: hybrid
+    tier: default
+    severity: high
+    confidence: medium
+    applicability: HasPlaceholders
+    prevalence_tier: rare
+    prevalence_gh_repos: 1
+    prevalence_gh_pct: 0.4
+    options:
+      - environment.etc.<name>.text
+    source_patterns:
+      - environment.etc.<name>.text containing password/secret/token/private key/API
+        key assignments, or paired with mode "0400"/"0600" suggesting sensitive content
+    default_value: 'null'
+    insecure_when: text != null and the extractor's content scan finds a literal value for a secret-like
+      key, a private-key block, a known access-token format, or credentials in a URL
+    remediation_summary: 'Keep secret /etc files out of /nix/store: set `environment.etc.<name>.source`
+      to a runtime file from sops-nix or agenix, or use systemd credentials, instead of `environment.etc.<name>.text`.'
+    context_overrides:
+      server: high
+      desktop: high
+      vm: medium
+      container: high
+      installer: info
+      builder: high
+    references:
+      cwe:
+        - CWE-200
+        - CWE-256
+        - CWE-276
+      stig: []
+      cis: []
+      nist_800_53:
+        - AC-3
+        - SC-28
+    score_breakdown:
+      severity_w: 4
+      prevalence_w: 1
+      detectability_w: 3
+      fp_risk_w: 2.0
+      total_score: 6.0
+    selection_basis: strategic_rq12
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: 0.4% source (1/250) + 1/3 eval-pilot hit (known FP on non-secret config.env).
+      Included as mandatory RQ12 sink; tighten isSecretFileName + require content
+      signal. A number or duration under a key naming an amount or a limit (`token_limit
+      = 4096`, `max_tokens`, `token_ttl = "1h"`) is a `quantity`, not a literal secret (fresh
+      held-out slice, 2026-12-29; shared by NXS-SEC-007/009 and both legs). The scrub still
+      redacts such values.
+  - id: NXS-SEC-007
+    slug: secrets/systemd-environment-secret
+    title: Secret passed via systemd serviceConfig.Environment literal
+    milestone: M1
+    release: v0.1
+    weakness_ids:
+      - NXW-115
+    surface: nixos
+    category: secrets
+    nix_unique: true
+    detection: hybrid
+    engine: hybrid
+    tier: default
+    severity: high
+    confidence: medium
+    applicability: HasPlaceholders
+    prevalence_tier: rare
+    prevalence_gh_repos: 0
+    prevalence_gh_pct: 0.0
+    options:
+      - systemd.services.<name>.serviceConfig.Environment
+      - systemd.services.<name>.environment
+    source_patterns:
+      - Key/value entries matching PASSWORD, SECRET, TOKEN, API_KEY, PRIVATE_KEY,
+        PASS, or CREDENTIAL with literal values instead of "%d/..." or EnvironmentFile
+    default_value: '[] / {}'
+    insecure_when: Environment attribute/list assigns a literal secret value (not
+      a systemd credential reference like %d/name)
+    remediation_summary: Use `systemd.services.<name>.serviceConfig.EnvironmentFile` with a root-only
+      file outside /nix/store, or `systemd.services.<name>.serviceConfig.LoadCredential` with
+      `%d/<id>`, instead of `systemd.services.<name>.environment` or `serviceConfig.Environment`.
+    context_overrides:
+      server: high
+      desktop: high
+      vm: medium
+      container: high
+      installer: info
+      builder: high
+    references:
+      cwe:
+        - CWE-200
+        - CWE-214
+        - CWE-256
+      stig: []
+      cis: []
+      nist_800_53:
+        - IA-5
+        - SC-28
+    score_breakdown:
+      severity_w: 4
+      prevalence_w: 1
+      detectability_w: 3
+      fp_risk_w: 2.0
+      total_score: 6.0
+    selection_basis: strategic_rq12
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: 0.0% source (dynamic/module-generated literals missed by regex). Included
+      as mandatory RQ12 sink (validated on experiments/fixtures/weak.nix).
+
+  # --- v0.2: Home Manager (M2.4) -------------------------------------------
+  # Approved by the maintainer on 2026-12-29 from
+  # docs/design/proposals/home-manager-rules.md (first slice of 7). The IDs
+  # follow the one-category-per-domain scheme and await the maintainer's
+  # confirmation; nothing is published yet. Options are relative to the HM
+  # configuration: the engine runs these rules on standalone
+  # homeConfigurations.<name> and on each home-manager.users.<user> of a
+  # NixOS host (rule-format.md §1, "Surfaces"). Option paths were checked
+  # against the Home Manager source at home_manager_ref (2026-12-29).
+  - id: NXS-SEC-008
+    slug: secrets/session-variables-secret
+    title: Literal secret in Home Manager home.sessionVariables
+    milestone: M2
+    release: v0.2
+    weakness_ids:
+      - NXW-179
+    surface: home-manager
+    category: secrets
+    nix_unique: true
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: critical
+    confidence: high
+    applicability: HasPlaceholders
+    prevalence_tier: rare
+    prevalence_gh_repos: 0
+    prevalence_gh_pct: 0.0
+    options:
+      - home.sessionVariables.<name>
+    sensitive: true
+    source_patterns:
+      - Credential-named session variables (*_TOKEN, *_PASSWORD, *_SECRET, *_API_KEY) with
+        literal string values instead of a *_FILE reference or a run-time lookup
+    default_value: '{} (Home Manager adds a few, e.g. LOCALE_ARCHIVE_2_27; only names the user
+      defined are read)'
+    insecure_when: A credential-named variable (not *_FILE/_PATH/_DIR/_CMD) has a literal value
+      (not a /run/secrets or agenix path, not a store path, not shell-expanded), or any value
+      embeds a private key or a known token format
+    remediation_summary: 'Keep the secret out of `home.sessionVariables`: read it at run time
+      from a sops-nix or agenix file (a `*_FILE` variable), a credential helper or a password
+      manager.'
+    context_overrides:
+      server: critical
+      desktop: critical
+      vm: high
+      container: critical
+      installer: info
+      builder: critical
+    references:
+      cwe:
+        - CWE-312
+        - CWE-526
+        - CWE-798
+      stig: []
+      cis: []
+      nist_800_53:
+        - IA-5
+        - SC-28
+    score_breakdown:
+      severity_w: 5
+      prevalence_w: 1
+      detectability_w: 4
+      fp_risk_w: 1.5
+      total_score: 13.33
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    home_manager_ref: release-26.11@9119e111003c
+    notes: Verified at modules/home-environment.nix:289 (lazyAttrsOf (nullOr (oneOf [str path int
+      float bool]))). 0/250 in the source corpus (prevalence.md). Values are sensitive, so the rule
+      judges the name and the extractor's projection only; `hasShellExpansion` was added to the
+      projection for it (HM exports `NAME="value"`, so `$(cat …)` runs at login).
+  - id: NXS-SEC-009
+    slug: secrets/home-file-text-secret
+    title: Secret in a Home Manager file written with text (home.file, xdg.*File)
+    milestone: M2
+    release: v0.2
+    weakness_ids:
+      - NXW-178
+    surface: home-manager
+    category: secrets
+    nix_unique: true
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: critical
+    confidence: medium
+    applicability: HasPlaceholders
+    prevalence_tier: medium
+    prevalence_gh_repos: 16
+    prevalence_gh_pct: 6.4
+    options:
+      - home.file.<name>.text
+      - xdg.configFile.<name>.text
+      - xdg.dataFile.<name>.text
+      - xdg.cacheFile.<name>.text
+      - xdg.stateFile.<name>.text
+    sensitive: true
+    source_patterns:
+      - home.file / xdg.configFile text with secret assignments, netrc or msmtp `password <value>`
+        lines, private keys, access tokens or URL credentials
+    default_value: '{} (Home Manager''s own modules generate many files; only files the user
+      defined are read)'
+    insecure_when: The text holds a literal secret assignment, a `password <value>` line, a
+      private key, an access token or URL credentials
+    remediation_summary: 'Keep secret files out of the store: deploy them with sops-nix or agenix,
+      or set `home.file.<name>.source = config.lib.file.mkOutOfStoreSymlink "<path>";` (likewise
+      for `xdg.configFile.<name>`) instead of `text`.'
+    context_overrides:
+      server: critical
+      desktop: critical
+      vm: critical
+      container: critical
+      installer: critical
+      builder: critical
+    references:
+      cwe:
+        - CWE-312
+        - CWE-732
+        - CWE-798
+      stig: []
+      cis: []
+      nist_800_53:
+        - AC-3
+        - IA-5
+        - SC-28
+    score_breakdown:
+      severity_w: 5
+      prevalence_w: 4
+      detectability_w: 3
+      fp_risk_w: 2.0
+      total_score: 30.0
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    home_manager_ref: release-26.11@9119e111003c
+    notes: Verified at modules/files.nix:64 and modules/lib/file-type.nix:60 (`text`, nullOr
+      lines) and modules/misc/xdg/default.nix:58-130, which also declares xdg.cacheFile and
+      xdg.stateFile (the proposal listed configFile and dataFile only). 16/250 corpus repos match
+      the source pattern (prevalence.md, 14 text secrets). Uses the NXS-SEC-006 secret scan, plus
+      whitespace `password <value>` lines.
+  - id: NXS-SEC-010
+    slug: secrets/awscli-static-credentials
+    title: Static AWS keys in Home Manager programs.awscli.credentials
+    milestone: M2
+    release: v0.2
+    weakness_ids:
+      - NXW-181
+    surface: home-manager
+    category: secrets
+    nix_unique: true
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: critical
+    confidence: high
+    applicability: HasPlaceholders
+    prevalence_tier: unknown
+    prevalence_gh_repos: null
+    prevalence_gh_pct: null
+    options:
+      - programs.awscli.enable
+      - programs.awscli.credentials
+    sensitive: true
+    source_patterns:
+      - programs.awscli.credentials.<profile>.aws_secret_access_key or aws_session_token literals
+    default_value: '{}'
+    insecure_when: programs.awscli.enable is true and a profile sets aws_secret_access_key or
+      aws_session_token to a literal value
+    remediation_summary: Replace static keys in `programs.awscli.credentials.<profile>` with `credential_process`
+      (a password manager or aws-vault), or use IAM Identity Center (SSO) profiles in `programs.awscli.settings`.
+    context_overrides:
+      server: critical
+      desktop: critical
+      vm: critical
+      container: critical
+      installer: critical
+      builder: critical
+    references:
+      cwe:
+        - CWE-312
+        - CWE-798
+      stig: []
+      cis: []
+      nist_800_53:
+        - IA-5
+        - SC-28
+    score_breakdown:
+      severity_w: 5
+      prevalence_w: 2
+      detectability_w: 5
+      fp_risk_w: 1.0
+      total_score: 50.0
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    home_manager_ref: release-26.11@9119e111003c
+    notes: Verified at modules/programs/awscli.nix:19 (enable) and :95 (credentials, a freeform INI
+      submodule rendered with pkgs.formats.ini into home.file). Not measured in the corpus.
+  - id: NXS-SEC-011
+    slug: secrets/git-credential-store
+    title: Git stores credentials in plaintext (credential.helper = store)
+    milestone: M2
+    release: v0.2
+    weakness_ids:
+      - NXW-184
+    surface: home-manager
+    category: secrets
+    nix_unique: false
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: high
+    confidence: high
+    applicability: MaybeIncorrect
+    prevalence_tier: low
+    prevalence_gh_repos: 3
+    prevalence_gh_pct: 1.2
+    options:
+      - programs.git.enable
+      - programs.git.settings.credential
+    sensitive: true
+    source_patterns:
+      - programs.git.settings.credential.helper = "store" (also per URL and in lists)
+    default_value: unset ({})
+    insecure_when: An active credential.helper or credential.<url>.helper entry is `store`
+      (git-credential-store), i.e. not cleared by a later empty value
+    remediation_summary: Set `programs.git.settings.credential.helper` to an encrypting helper
+      (libsecret, osxkeychain, git-credential-manager) or a password-manager helper instead of
+      `store`.
+    context_overrides:
+      server: high
+      desktop: high
+      vm: high
+      container: high
+      installer: high
+      builder: high
+    references:
+      cwe:
+        - CWE-312
+        - CWE-522
+      stig: []
+      cis: []
+      nist_800_53:
+        - IA-5
+        - SC-28
+    score_breakdown:
+      severity_w: 4
+      prevalence_w: 3
+      detectability_w: 5
+      fp_risk_w: 1.0
+      total_score: 60.0
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    home_manager_ref: release-26.11@9119e111003c
+    notes: Verified at modules/programs/git.nix:69 (enable) and :135 (settings, `either gitIniType
+      (listOf gitIniType)`). The list-of-fragments form is not extracted (known gap). Helper values
+      are redacted (an inline `!f() { … }` helper can hold a secret); the extractor emits only each
+      entry's kind (derived.git_credential_helpers).
+  - id: NXS-SEC-013
+    slug: secrets/colmena-key-text
+    title: Literal secret in a colmena deployment.keys.<name>.text
+    milestone: M2
+    release: v0.2
+    weakness_ids:
+      - NXW-116
+    surface: nixos
+    category: secrets
+    nix_unique: true
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: high
+    confidence: high
+    applicability: MaybeIncorrect
+    prevalence_tier: low
+    prevalence_gh_repos: 0
+    prevalence_gh_pct: 0.0
+    options:
+      - deployment.keys.<name>.text
+    source_patterns: []
+    default_value: unset (null)
+    insecure_when: A colmena hive node's deployment.keys.<name>.text is a literal string
+      (or embeds key material), rather than keyFile or keyCommand
+    remediation_summary: Set `deployment.keys.<name>.keyFile` to an untracked local path (a
+      quoted string) or `deployment.keys.<name>.keyCommand` reading from pass/sops/agenix, instead
+      of a literal `text`.
+    context_overrides:
+      server: high
+      desktop: high
+      vm: high
+      container: high
+      installer: high
+      builder: high
+    references:
+      cwe:
+        - CWE-256
+        - CWE-798
+      stig: []
+      cis: []
+      nist_800_53:
+        - IA-5
+        - SC-28
+    score_breakdown:
+      severity_w: 4
+      prevalence_w: 2
+      detectability_w: 5
+      fp_risk_w: 1.5
+      total_score: 26.67
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    notes: 'Checked against colmena v0.4.0@5fdd743a11 and main@726d62dec974. Colmena hive node
+      targets only (`colmenaHive.nodes.*`, `colmena.*`, `hive.nix#*`;
+      coverage work 2026-12-29). `deployment.keys.<name>.text` is uploaded to the host over SSH and
+      never enters the *target* store (colmena v0.4.0/main `options.nix` "never ends up in the Nix
+      store"; the key modules avoid reading `text`/`keyCommand`/`keyFile`, `modules.nix`), but it is
+      committed in plaintext and, in a flake hive, copied into the *deployer''s* world-readable store
+      with the flake source (colmena manual, Secrets § Flakes). Value is redacted (`sensitive: true`):
+      the rule sees only the projection, so a literal non-empty text, or key material whatever the
+      name, is reported; a store path, a shell-expanded value and `keyFile`/`keyCommand` are not.'
+  - id: NXS-SSH-006
+    slug: ssh/client-agent-forwarding
+    title: SSH agent forwarding to wildcard hosts (Home Manager programs.ssh)
+    milestone: M2
+    release: v0.2
+    weakness_ids:
+      - NXW-168
+    surface: home-manager
+    category: authentication
+    nix_unique: false
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: high
+    confidence: high
+    applicability: MaybeIncorrect
+    prevalence_tier: low
+    prevalence_gh_repos: 12
+    prevalence_gh_pct: 4.8
+    options:
+      - programs.ssh.enable
+      - programs.ssh.settings.<name>.data
+      - programs.ssh.extraOptionOverrides
+    source_patterns:
+      - programs.ssh.settings."*".ForwardAgent = true (or a wildcard Host/Match pattern)
+    default_value: off (OpenSSH default "no"; enableDefaultConfig sets "*" ForwardAgent = false)
+    insecure_when: ForwardAgent is yes/true or an agent socket path on a Host/Match header that
+      matches more than one host, or in extraOptionOverrides
+    remediation_summary: Set `programs.ssh.settings."<pattern>".ForwardAgent = false;` for wildcard
+      blocks and drop it from `programs.ssh.extraOptionOverrides`; reach inner hosts with `ProxyJump`,
+      and forward the agent only to named hosts you fully trust.
+    context_overrides:
+      server: high
+      desktop: high
+      vm: high
+      container: high
+      installer: high
+      builder: high
+    references:
+      cwe:
+        - CWE-250
+        - CWE-269
+      stig: []
+      cis: []
+      nist_800_53:
+        - AC-6
+        - AC-17
+    score_breakdown:
+      severity_w: 4
+      prevalence_w: 3
+      detectability_w: 5
+      fp_risk_w: 1.5
+      total_score: 40.0
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    home_manager_ref: release-26.11@9119e111003c
+    notes: Verified at modules/programs/ssh.nix:585 (enable), :601 (extraOptionOverrides) and :623
+      (settings, a DAG of freeform submodules with a `header` option; directives are read from
+      `.data`). matchBlocks (visible = false) are converted into settings; the removed flat options
+      throw. 12/250 corpus repos set ForwardAgent, only 3 matches on wildcard hosts
+      (prevalence.md). Directive names are matched case-insensitively.
+  - id: NXS-SSH-007
+    slug: ssh/client-host-key-checking-off
+    title: SSH host key verification disabled (Home Manager programs.ssh)
+    milestone: M2
+    release: v0.2
+    weakness_ids:
+      - NXW-176
+    surface: home-manager
+    category: authentication
+    nix_unique: false
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: high
+    confidence: high
+    applicability: MaybeIncorrect
+    prevalence_tier: rare
+    prevalence_gh_repos: 1
+    prevalence_gh_pct: 0.4
+    options:
+      - programs.ssh.enable
+      - programs.ssh.settings.<name>.data
+      - programs.ssh.extraOptionOverrides
+    source_patterns:
+      - StrictHostKeyChecking = "no" or UserKnownHostsFile = "/dev/null" in programs.ssh.settings
+    default_value: OpenSSH StrictHostKeyChecking "ask"; UserKnownHostsFile ~/.ssh/known_hosts
+    insecure_when: StrictHostKeyChecking is no/off, or UserKnownHostsFile is /dev/null, for a block
+      that is not loopback-only, or in extraOptionOverrides
+    remediation_summary: Keep `StrictHostKeyChecking` at `yes` or `accept-new` and a persistent
+      `UserKnownHostsFile` in `programs.ssh.settings` and `programs.ssh.extraOptionOverrides`.
+      For hosts that are rebuilt, pin their keys in a managed known-hosts file (`programs.ssh.knownHosts`
+      on NixOS and nix-darwin) or use SSH certificates.
+    context_overrides:
+      server: high
+      desktop: high
+      vm: high
+      container: high
+      installer: high
+      builder: high
+    references:
+      cwe:
+        - CWE-295
+        - CWE-347
+      stig: []
+      cis: []
+      nist_800_53:
+        - IA-3
+        - SC-8
+    score_breakdown:
+      severity_w: 4
+      prevalence_w: 1
+      detectability_w: 5
+      fp_risk_w: 1.5
+      total_score: 13.33
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    home_manager_ref: release-26.11@9119e111003c
+    notes: Same option paths as NXS-SSH-006 (ssh.nix:585, :601, :623). The research catalog files
+      NXW-176 under crypto-tls; the SSH ID domain is authentication. Loopback-only blocks
+      (localhost, 127.*, ::1) are exempt to keep local VM workflows quiet.
+  - id: NXS-TLS-003
+    slug: crypto-tls/git-ssl-verify-disabled
+    title: Git TLS certificate verification disabled (Home Manager programs.git)
+    milestone: M2
+    release: v0.2
+    weakness_ids:
+      - NXW-177
+    surface: home-manager
+    category: crypto-tls
+    nix_unique: false
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: high
+    confidence: high
+    applicability: MaybeIncorrect
+    prevalence_tier: rare
+    prevalence_gh_repos: 0
+    prevalence_gh_pct: 0.0
+    options:
+      - programs.git.enable
+      - programs.git.settings.http
+    source_patterns:
+      - programs.git.settings.http.sslVerify = false
+    default_value: unset (Git verifies certificates)
+    insecure_when: http.sslVerify is false/no/off/0 for every remote (a URL-scoped
+      http."<url>".sslVerify is allowed)
+    remediation_summary: Remove `programs.git.settings.http.sslVerify = false;`. Trust a private
+      CA with `programs.git.settings.http.sslCAInfo`, or scope a necessary exception to one server
+      with `programs.git.settings.http."<url>".sslVerify`.
+    context_overrides:
+      server: high
+      desktop: high
+      vm: high
+      container: high
+      installer: high
+      builder: high
+    references:
+      cwe:
+        - CWE-295
+      stig: []
+      cis: []
+      nist_800_53:
+        - SC-8
+        - SC-17
+    score_breakdown:
+      severity_w: 4
+      prevalence_w: 1
+      detectability_w: 5
+      fp_risk_w: 1.0
+      total_score: 20.0
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    home_manager_ref: release-26.11@9119e111003c
+    notes: Verified at modules/programs/git.nix:69 (enable) and :135 (settings, nested attrsOf;
+      `http` is a supersection, URL subsections are attribute sets). The list-of-fragments form is
+      not extracted (known gap). Variable names are matched case-insensitively.
+
+  # Second slice (5, hardening) of the same proposal, approved with it.
+  - id: NXS-SSH-008
+    slug: ssh/client-x11-forwarding
+    title: SSH X11 forwarding (trusted, or to wildcard hosts) in Home Manager programs.ssh
+    milestone: M2
+    release: v0.2
+    weakness_ids:
+      - NXW-187
+    surface: home-manager
+    category: authentication
+    nix_unique: false
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: medium
+    confidence: high
+    applicability: MaybeIncorrect
+    prevalence_tier: unknown
+    prevalence_gh_repos: null
+    prevalence_gh_pct: null
+    options:
+      - programs.ssh.enable
+      - programs.ssh.settings.<name>.data
+      - programs.ssh.extraOptionOverrides
+    source_patterns:
+      - ForwardX11Trusted = true, or ForwardX11 = true under a wildcard Host pattern
+    default_value: off (OpenSSH ForwardX11 and ForwardX11Trusted default to "no")
+    insecure_when: ForwardX11Trusted is yes on any block, or ForwardX11 is yes on a Host/Match
+      header that matches more than one host, or either in extraOptionOverrides
+    remediation_summary: Turn `ForwardX11Trusted` off in `programs.ssh.settings` and `ForwardX11`
+      off for wildcard blocks; enable untrusted forwarding only for one named host you trust,
+      or use waypipe or a remote desktop over an authenticated tunnel.
+    context_overrides:
+      server: medium
+      desktop: medium
+      vm: medium
+      container: medium
+      installer: medium
+      builder: medium
+    references:
+      cwe:
+        - CWE-250
+        - CWE-276
+      stig: []
+      cis: []
+      nist_800_53:
+        - AC-17
+        - CM-7
+    score_breakdown:
+      severity_w: 3
+      prevalence_w: 2
+      detectability_w: 5
+      fp_risk_w: 1.5
+      total_score: 20.0
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    home_manager_ref: release-26.11@9119e111003c
+    notes: Same option paths as NXS-SSH-006 (ssh.nix:585, :601, :623); legacy matchBlocks
+      forwardX11/forwardX11Trusted are converted into settings data (ssh.nix legacyBlockSettings).
+      The research catalog files NXW-187 under desktop; the SSH ID domain is authentication.
+  - id: NXS-SSH-009
+    slug: ssh/client-permit-local-command
+    title: SSH LocalCommand permitted for wildcard hosts (Home Manager programs.ssh)
+    milestone: M2
+    release: v0.2
+    weakness_ids:
+      - NXW-169
+    surface: home-manager
+    category: authentication
+    nix_unique: false
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: medium
+    confidence: high
+    applicability: MaybeIncorrect
+    prevalence_tier: unknown
+    prevalence_gh_repos: null
+    prevalence_gh_pct: null
+    options:
+      - programs.ssh.enable
+      - programs.ssh.settings.<name>.data
+      - programs.ssh.extraOptionOverrides
+    source_patterns:
+      - PermitLocalCommand = true with a LocalCommand under a wildcard Host pattern
+    default_value: off (OpenSSH PermitLocalCommand defaults to "no")
+    insecure_when: PermitLocalCommand is yes on a Host/Match header that matches more than one
+      host and a LocalCommand runs there (the block's own or a global one), or both in
+      extraOptionOverrides
+    remediation_summary: Turn `PermitLocalCommand` off for wildcard blocks in `programs.ssh.settings`
+      and in `programs.ssh.extraOptionOverrides`; enable it only in a block for one named host
+      with a fixed `LocalCommand`.
+    context_overrides:
+      server: medium
+      desktop: medium
+      vm: medium
+      container: medium
+      installer: medium
+      builder: medium
+    references:
+      cwe:
+        - CWE-78
+        - CWE-88
+      stig: []
+      cis: []
+      nist_800_53:
+        - AC-17
+        - CM-6
+    score_breakdown:
+      severity_w: 3
+      prevalence_w: 2
+      detectability_w: 5
+      fp_risk_w: 1.5
+      total_score: 20.0
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    home_manager_ref: release-26.11@9119e111003c
+    notes: Same option paths as NXS-SSH-006 (ssh.nix:585, :601, :623). The proposal's "risky
+      ProxyCommand" part is not implemented. A LocalCommand is required (public dogfooding,
+      2026-12-29, found PermitLocalCommand alone, which only enables the interactive !command
+      escape, in a real configuration).
+  - id: NXS-SUP-009
+    slug: supply-chain/git-safe-directory-wildcard
+    title: Git safe.directory = "*" disables the repository ownership check (Home Manager programs.git)
+    milestone: M2
+    release: v0.2
+    weakness_ids:
+      - NXW-186
+    surface: home-manager
+    category: supply-chain
+    nix_unique: false
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: medium
+    confidence: high
+    applicability: MaybeIncorrect
+    prevalence_tier: rare
+    prevalence_gh_repos: 2
+    prevalence_gh_pct: 0.8
+    options:
+      - programs.git.enable
+      - programs.git.settings.safe
+    source_patterns:
+      - programs.git.settings.safe.directory = "*"
+    default_value: unset (Git checks repository ownership)
+    insecure_when: safe.directory is "*" or a list containing "*"
+    remediation_summary: List only the repository paths that need it in `programs.git.settings.safe.directory`,
+      never `"*"`.
+    context_overrides:
+      server: medium
+      desktop: medium
+      vm: medium
+      container: medium
+      installer: medium
+      builder: medium
+    references:
+      cwe:
+        - CWE-427
+        - CWE-732
+      stig: []
+      cis: []
+      nist_800_53:
+        - AC-3
+        - CM-6
+    score_breakdown:
+      severity_w: 3
+      prevalence_w: 1
+      detectability_w: 5
+      fp_risk_w: 1.0
+      total_score: 15.0
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    home_manager_ref: release-26.11@9119e111003c
+    notes: Verified at modules/programs/git.nix:69 and :135 (settings; `safe` is a supersection).
+      The research catalog files NXW-186 under filesystem; the SUP ID domain is supply-chain. The
+      list-of-fragments form of settings is not extracted (known gap).
+  - id: NXS-NET-005
+    slug: network/syncthing-gui-exposed
+    title: Syncthing GUI without credentials, or its key in the store (Home Manager services.syncthing)
+    milestone: M2
+    release: v0.2
+    weakness_ids:
+      - NXW-173
+    surface: home-manager
+    category: network-exposure
+    nix_unique: false
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: high
+    confidence: high
+    applicability: HasPlaceholders
+    prevalence_tier: unknown
+    prevalence_gh_repos: null
+    prevalence_gh_pct: null
+    options:
+      - services.syncthing.enable
+      - services.syncthing.guiAddress
+      - services.syncthing.guiCredentials
+      - services.syncthing.key
+      - services.syncthing.settings.gui
+    source_patterns:
+      - services.syncthing.guiAddress = "0.0.0.0:8384" without guiCredentials; key = a store path
+    default_value: guiAddress "127.0.0.1:8384", guiCredentials null, key null
+    insecure_when: No guiCredentials (nor a settings.gui user and password) with a non-loopback
+      guiAddress (high; low on loopback or a Unix socket), or key in /nix/store
+    remediation_summary: Set `services.syncthing.guiCredentials` (a username and a `passwordFile`
+      outside the store), keep `services.syncthing.guiAddress` on loopback or a Unix socket, and
+      keep `services.syncthing.key` outside /nix/store.
+    context_overrides:
+      server: high
+      desktop: high
+      vm: high
+      container: high
+      installer: high
+      builder: high
+    references:
+      cwe:
+        - CWE-306
+        - CWE-312
+      stig: []
+      cis: []
+      nist_800_53:
+        - AC-3
+        - IA-2
+        - SC-7
+        - SC-28
+    score_breakdown:
+      severity_w: 4
+      prevalence_w: 2
+      detectability_w: 5
+      fp_risk_w: 2.0
+      total_score: 20.0
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    home_manager_ref: release-26.11@9119e111003c
+    notes: Verified at modules/services/syncthing.nix:369 (enable), :382 (key), :391
+      (guiCredentials, nullOr submodule), :827 (guiAddress, default "127.0.0.1:8384") and :451
+      (settings, freeform). The catalog's CWE-295 is not mapped (no certificate check is made).
+      Loopback without credentials is reported as low (every local account can reach the GUI).
+  - id: NXS-AUTH-004
+    slug: auth/gpg-agent-cache-ttl
+    title: gpg-agent caches passphrases for long (Home Manager services.gpg-agent)
+    milestone: M2
+    release: v0.2
+    weakness_ids:
+      - NXW-171
+    surface: home-manager
+    category: authentication
+    nix_unique: false
+    detection: eval
+    engine: rego_v1
+    tier: default
+    severity: low
+    confidence: high
+    applicability: MaybeIncorrect
+    prevalence_tier: unknown
+    prevalence_gh_repos: null
+    prevalence_gh_pct: null
+    options:
+      - services.gpg-agent.enable
+      - services.gpg-agent.defaultCacheTtl
+      - services.gpg-agent.defaultCacheTtlSsh
+      - services.gpg-agent.maxCacheTtl
+      - services.gpg-agent.maxCacheTtlSsh
+    source_patterns:
+      - services.gpg-agent.defaultCacheTtl / maxCacheTtl set to many hours or days
+    default_value: null (GnuPG defaults default-cache-ttl 600 s, max-cache-ttl 7200 s)
+    insecure_when: defaultCacheTtl or defaultCacheTtlSsh over 3600 s, or maxCacheTtl or
+      maxCacheTtlSsh over 28800 s
+    remediation_summary: Set `services.gpg-agent.defaultCacheTtl` and `services.gpg-agent.defaultCacheTtlSsh`
+      to at most 3600 seconds and `services.gpg-agent.maxCacheTtl` and `services.gpg-agent.maxCacheTtlSsh`
+      to at most 28800, or leave them unset (GnuPG then uses 600 and 7200 seconds); a hardware
+      key with touch confirmation limits what a cached passphrase allows.
+    context_overrides:
+      server: low
+      desktop: low
+      vm: low
+      container: low
+      installer: low
+      builder: low
+    references:
+      cwe:
+        - CWE-524
+      stig: []
+      cis: []
+      nist_800_53:
+        - AC-12
+        - SC-12
+    score_breakdown:
+      severity_w: 2
+      prevalence_w: 2
+      detectability_w: 5
+      fp_risk_w: 1.5
+      total_score: 13.33
+    selection_basis: score_core
+    nixpkgs_ref: nixos-26.11@a70507a5bf7d
+    home_manager_ref: release-26.11@9119e111003c
+    notes: Verified at modules/services/gpg-agent.nix:178 (enable) and :180-218 (the four TTLs,
+      nullOr int). The catalog's CWE-613 is deprecated (MITRE view CWE-604) and is not mapped.
+
+# Suppression-hygiene meta rules (finding-model.md §7.1). They are emitted by
+# the suppression engine, not by detection logic, so they are not scored and
+# are not counted in total_rules or the release slices. IDs are fixed here
+# like any other rule ID.
+meta_rules:
+  - id: NXS-META-001
+    slug: meta/unused-directive
+    title: Unused suppression directive or unmatched expectation
+    milestone: M1
+    severity: low
+    tier: default
+    engine: rnix_cst
+    emitted_by: nixsast_policy::inline
+  - id: NXS-META-002
+    slug: meta/malformed-directive
+    title: Malformed suppression directive
+    milestone: M1
+    severity: low
+    tier: default
+    engine: rnix_cst
+    emitted_by: nixsast_policy::inline
+  - id: NXS-META-003
+    slug: meta/missing-reason
+    title: Suppression directive without a sufficient reason
+    milestone: M1
+    severity: low
+    tier: default
+    engine: rnix_cst
+    emitted_by: nixsast_policy::inline
+  - id: NXS-META-004
+    slug: meta/expired-waiver
+    title: Expired suppression waiver
+    milestone: M2
+    severity: low
+    tier: default
+    engine: rnix_cst
+    emitted_by: nixsast_policy::waivers (roadmap M2.6)

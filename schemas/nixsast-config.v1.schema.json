@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/nixsast/schemas/nixsast-config.v1.schema.json",
+  "title": "nixsast.toml (v1)",
+  "description": "Tier 2 configuration (docs/design/finding-model.md §7.2), as TOML parsed to JSON. `nixsast config verify` enforces the same shape plus semantic checks this schema cannot express: selectors must name rules in the running build, globs must compile, and forbidden rules may not be ignored.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "mode": { "enum": ["sandboxed-eval", "source-only"], "description": "Evaluation mode when --mode is not given; setting it is an explicit request for evaluation (ADR-0008). trusted-eval is command-line only." },
+    "scan_companions": { "type": "boolean", "default": false },
+    "source_fallback": { "type": "boolean", "default": false, "description": "When no target is evaluated, run the scalar-setting eval rules on the literal values written in each file; findings have detection source and confidence low (ADR-0009, opt-in). Same as --source-fallback." },
+    "eval_budget": {
+      "description": "Total evaluation time per scan, pre-fetch included: 0 (unlimited), whole seconds, or a string with an s, m or h suffix (\"90m\"). It can only lower --eval-budget (default 2h): a larger value, or 0, is ignored with a note. Targets not started in time are reported as skipped (eval_errors code eval-budget).",
+      "oneOf": [
+        { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+        { "type": "string", "pattern": "^\\s*[0-9]+[smh]?\\s*$" }
+      ]
+    },
+    "max_eval_targets": { "type": "integer", "minimum": 0, "description": "Most targets (top-level nixosConfigurations, homeConfigurations, darwinConfigurations entries) evaluated per scan; 0 is unlimited. It can only lower --max-eval-targets (default 1000): a larger value, or 0, is ignored with a note. The other targets are reported as skipped (eval_errors code target-cap)." },
+    "prefetch_store_cap": {
+      "oneOf": [
+        { "type": "integer", "minimum": 1, "maximum": 1099511627776 },
+        { "type": "string", "pattern": "^\\s*[0-9]+([kKmMgGtT]([iI]?[bB])?|[bB])?\\s*$" }
+      ],
+      "description": "Cap on the pre-fetch job store (fetched inputs, the repository copy, Nix's fetcher cache): bytes, or a whole number with a binary K, M, G or T unit (\"2GiB\", \"512M\"). Always positive, at most 1 TiB; there is no unlimited value. It can only lower --prefetch-store-cap (default 4GiB): a larger value is ignored with a note. Past it evaluation fails as size-cap."
+    },
+    "profiles": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "default": { "$ref": "#/$defs/Profiles" },
+        "targets": {
+          "type": "object",
+          "propertyNames": { "pattern": "^[^.]+\\..+$" },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "profiles": { "$ref": "#/$defs/Profiles" },
+              "network_perimeter": { "const": "external" },
+              "network_perimeter_ref": { "type": "string" },
+              "network_perimeter_reason": { "type": "string" }
+            },
+            "dependentRequired": {
+              "network_perimeter_ref": ["network_perimeter"],
+              "network_perimeter_reason": ["network_perimeter"]
+            }
+          }
+        }
+      }
+    },
+    "rules": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "select": { "$ref": "#/$defs/Selectors" },
+        "extend-select": { "$ref": "#/$defs/Selectors" },
+        "ignore": { "$ref": "#/$defs/Selectors" },
+        "severity": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/Selector" },
+          "additionalProperties": { "enum": ["info", "low", "medium", "high", "critical"] }
+        },
+        "per-path-ignores": {
+          "type": "object",
+          "propertyNames": { "minLength": 1 },
+          "additionalProperties": { "$ref": "#/$defs/Selectors" }
+        }
+      }
+    },
+    "suppression_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "allow_inline": { "type": "boolean", "default": true },
+        "require_reason": { "type": "boolean", "default": true },
+        "unused_directive": { "enum": ["off", "warn", "error"], "default": "warn" },
+        "allow_wildcard": { "type": "boolean", "default": false },
+        "forbidden_rules": { "$ref": "#/$defs/Selectors" }
+      }
+    }
+  },
+  "$defs": {
+    "Profiles": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "enum": ["server", "desktop", "vm", "container", "installer", "builder", "ci"] }
+    },
+    "Selector": {
+      "description": "Rule ID, slug or alias; tier (default, strict, compliance, experimental); all; ID prefix (NXS-SSH); slug glob (ssh/*); category:<name>.",
+      "type": "string",
+      "minLength": 1
+    },
+    "Selectors": { "type": "array", "items": { "$ref": "#/$defs/Selector" } }
+  }
+}

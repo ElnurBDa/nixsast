@@ -1,0 +1,115 @@
+# NixSAST for GitLab CI (ADR-0007 §2, roadmap M2.5). Copy this file into the
+# repository (for example ci/nixsast.gitlab-ci.yml) and include it:
+#
+#   include:
+#     - local: ci/nixsast.gitlab-ci.yml
+#
+# - nixsast:codequality  Code Quality report: merge request widget on every
+#                        tier, including Free.
+# - nixsast:sarif        native SARIF report (GitLab Ultimate, 19.2 or later).
+# - nixsast:gate         fails the pipeline on findings at or above --fail-on.
+#
+# GitLab drops report artifacts from jobs that exit non-zero, even with
+# `allow_failure`, so the two report jobs always pass `--exit-zero` and the
+# gate is a separate job.
+#
+# In merge request pipelines the scan uses the target branch's nixsast.toml,
+# nixsast-waivers.yaml and .nixsast-baseline.json, never the merge request's:
+# otherwise a merge request could disable rules, waive or baseline its own
+# findings. Elsewhere (branch pipelines) it uses the committed files.
+#
+# The jobs run source rules only (`--mode source-only`). Sandboxed evaluation
+# needs unprivileged user namespaces and a non-root user, which GitLab's
+# docker executors normally do not provide. To check evaluated options too,
+# use a shell runner as an unprivileged user and drop `--mode source-only`, or
+# check a Pattern B snapshot built by `nix flake check` (docs/integrations).
+
+variables:
+  # The flake that provides nixsast. The repository is not public yet; pin a
+  # release tag or commit once it is.
+  NIXSAST_FLAKE: "github:ElnurBDa/nixsast"
+  NIX_CONFIG: |
+    extra-experimental-features = nix-command flakes
+    accept-flake-config = false
+    allow-import-from-derivation = false
+    allow-unsafe-native-code-during-evaluation = false
+
+.nixsast:
+  # Nix 2.34.9: a release line patched for CVE-2026-110449 (architecture.md
+  # §4.3). Pin by digest for reproducibility.
+  image: nixos/nix:2.34.9
+  stage: test
+  needs: []
+  interruptible: true
+  # Sets NIXSAST_POLICY (before_script and script share one shell).
+  before_script:
+    - |
+      NIXSAST_POLICY=""
+      target="${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-}"
+      if [ -n "$target" ]; then
+        git config --global --add safe.directory "$CI_PROJECT_DIR"
+        git fetch --quiet --depth 1 origin "$target"
+        base="$(mktemp -d)"
+        # Only regular files: a symlink's target is not policy.
+        pinned() {
+          case "$(git ls-tree FETCH_HEAD -- "$1")" in
+            "100644 blob "*) git show "FETCH_HEAD:$1" > "$base/$1" ;;
+            *) return 1 ;;
+          esac
+        }
+        if pinned nixsast.toml; then
+          NIXSAST_POLICY="--config=$base/nixsast.toml"
+        else
+          NIXSAST_POLICY="--no-config"
+        fi
+        f=nixsast-waivers.yaml
+        if pinned "$f"; then
+          NIXSAST_POLICY="$NIXSAST_POLICY --waiver-file=$base/$f"
+        fi
+        f=.nixsast-baseline.json
+        if pinned "$f"; then
+          NIXSAST_POLICY="$NIXSAST_POLICY --baseline=$base/$f"
+        fi
+        for f in nixsast.toml nixsast-waivers.yaml .nixsast-baseline.json; do
+          if ! git diff --quiet FETCH_HEAD -- "$f"; then
+            echo "nixsast: the merge request changes $f; using $target's"
+          fi
+        done
+      elif [ -f .nixsast-baseline.json ] && [ ! -L .nixsast-baseline.json ]
+      then
+        NIXSAST_POLICY="--baseline=.nixsast-baseline.json"
+      fi
+
+# Source-only on purpose (ADR-0008: `--mode source-only` never exits 3).
+# GitLab's docker executors run jobs as root without user namespaces, where
+# the evaluation sandbox cannot run (NixSAST refuses to evaluate as root).
+# On a shell executor or a rootless runner with user namespaces, use
+# `--mode sandboxed-eval` in the gate job so it fails closed when
+# evaluation is skipped.
+# One scan renders both report formats (`--report FORMAT=PATH`).
+nixsast:reports:
+  extends: .nixsast
+  script:
+    - >-
+      nix run "$NIXSAST_FLAKE" --
+      scan . $NIXSAST_POLICY
+      --mode source-only --sarif-category gitlab
+      --format gitlab-codequality --output gl-code-quality-report.json
+      --report sarif=gl-nixsast.sarif --exit-zero
+  artifacts:
+    when: always
+    reports:
+      codequality: gl-code-quality-report.json
+      sarif: gl-nixsast.sarif
+    paths:
+      - gl-code-quality-report.json
+      - gl-nixsast.sarif
+    expire_in: 1 week
+
+nixsast:gate:
+  extends: .nixsast
+  script:
+    - >-
+      nix run "$NIXSAST_FLAKE" --
+      scan . $NIXSAST_POLICY
+      --mode source-only --format compact --fail-on medium

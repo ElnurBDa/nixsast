@@ -1,0 +1,264 @@
+# DISA Anduril NixOS STIG, Version 1 Release 3: the controls NixSAST rules map
+# to (rule-format.md §4). Titles and severities are U.S. Government work
+# (17 U.S.C. § 105); cite DISA. Data: docs/research/02-taxonomy/compliance/
+# disa-nixos-stig.yaml (Phase 2, cross-checked against the V1R3 XCCDF).
+# `rules` must equal the registry's references.stig (scripts/build_manifest.py).
+
+schema_version: 1
+framework: stig
+name: DISA-NixOS-STIG
+title: DISA Anduril NixOS Security Technical Implementation Guide
+version: V1R3
+information_uri: https://www.cyber.mil/stigs/
+# The STIG is for NixOS hosts: nix-darwin and Home Manager findings of the
+# same rules drop these IDs and keep NIST SP 800-53 and CWE (decision D4,
+# 2026-12-29).
+platforms:
+- nixos
+levels:
+- id: cat1
+  title: CAT I (high severity)
+- id: cat2
+  title: CAT II (medium severity)
+  inherits_from:
+  - cat1
+- id: cat3
+  title: CAT III (low severity)
+  inherits_from:
+  - cat2
+controls:
+- id: V-268078
+  external_rule_id: ANIX-00-000010
+  title: NixOS must enable the built-in firewall.
+  levels:
+  - cat2
+  rules:
+  - NXS-NET-001
+- id: V-268080
+  external_rule_id: ANIX-00-000030
+  title: NixOS must enable the audit daemon.
+  levels:
+  - cat2
+  rules:
+  - NXS-LOG-001
+  - NXS-LOG-002
+- id: V-268089
+  external_rule_id: ANIX-00-000150
+  title: NixOS must implement DoW-approved encryption to protect the confidentiality of remote access
+    sessions.
+  levels:
+  - cat1
+  rules:
+  - NXS-TLS-002
+- id: V-268090
+  external_rule_id: ANIX-00-000160
+  title: The NixOS audit package must be installed.
+  levels:
+  - cat2
+  rules:
+  - NXS-LOG-001
+- id: V-268091
+  external_rule_id: ANIX-00-000210
+  title: NixOS must generate audit records for all usage of privileged commands.
+  levels:
+  - cat2
+  rules:
+  - NXS-LOG-002
+- id: V-268094
+  external_rule_id: ANIX-00-000270
+  title: Successful/unsuccessful uses of the mount syscall in NixOS must generate an audit record.
+  levels:
+  - cat2
+  rules:
+  - NXS-LOG-002
+- id: V-268095
+  external_rule_id: ANIX-00-000280
+  title: Successful/unsuccessful uses of the rename, unlink, rmdir, renameat, and unlinkat system calls
+    in NixOS must generate an audit record.
+  levels:
+  - cat2
+  rules:
+  - NXS-LOG-002
+- id: V-268096
+  external_rule_id: ANIX-00-000290
+  title: Successful/unsuccessful uses of the init_module, finit_module, and delete_module system calls
+    in NixOS must generate an audit record.
+  levels:
+  - cat2
+  rules:
+  - NXS-LOG-002
+- id: V-268097
+  external_rule_id: ANIX-00-000300
+  title: NixOS must generate an audit record for successful/unsuccessful modifications to the cron configuration.
+  levels:
+  - cat2
+  rules:
+  - NXS-LOG-002
+- id: V-268098
+  external_rule_id: ANIX-00-000310
+  title: NixOS must generate an audit record for successful/unsuccessful uses of the truncate, ftruncate,
+    creat, open, openat, and open_by_handle_at system calls.
+  levels:
+  - cat2
+  rules:
+  - NXS-LOG-002
+- id: V-268099
+  external_rule_id: ANIX-00-000360
+  title: Successful/unsuccessful uses of the chown, fchown, fchownat, and lchown system calls in NixOS
+    must generate an audit record.
+  levels:
+  - cat2
+  rules:
+  - NXS-LOG-002
+- id: V-268100
+  external_rule_id: ANIX-00-000380
+  title: Successful/unsuccessful uses of the chmod, fchmod, and fchmodat system calls in NixOS must generate
+    an audit record.
+  levels:
+  - cat2
+  rules:
+  - NXS-LOG-002
+- id: V-268119
+  external_rule_id: ANIX-00-000610
+  title: NixOS audit system must protect logon UIDs from unauthorized change.
+  levels:
+  - cat2
+  rules:
+  - NXS-LOG-002
+- id: V-268130
+  external_rule_id: ANIX-00-000770
+  title: NixOS must store only encrypted representations of passwords.
+  levels:
+  - cat1
+  rules:
+  - NXS-AUTH-002
+- id: V-268137
+  external_rule_id: ANIX-00-000890
+  title: NixOS must not allow direct login to the root account via SSH.
+  levels:
+  - cat2
+  rules:
+  - NXS-SSH-001
+- id: V-268138
+  external_rule_id: ANIX-00-000900
+  title: NixOS must not allow direct login to the root account.
+  levels:
+  - cat2
+  rules:
+  - NXS-AUTH-002
+- id: V-268148
+  external_rule_id: ANIX-00-001280
+  title: NixOS must prevent all software from executing at higher privilege levels than users executing
+    the software.
+  levels:
+  - cat2
+  rules:
+  - NXS-LOG-002
+- id: V-268152
+  external_rule_id: ANIX-00-001450
+  title: NixOS must prohibit user installation of system software without explicit privileged status.
+  levels:
+  - cat2
+  rules:
+  - NXS-DAEM-002
+- id: V-268154
+  external_rule_id: ANIX-00-001480
+  title: NixOS must prevent the installation of patches, service packs, device drivers, or operating system
+    components without verification they have been digitally signed using a certificate that is recognized
+    and approved by the organization.
+  levels:
+  - cat1
+  rules:
+  - NXS-DAEM-004
+- id: V-268155
+  external_rule_id: ANIX-00-001500
+  title: NixOS must require users to reauthenticate for privilege escalation.
+  levels:
+  - cat2
+  rules:
+  - NXS-AUTH-001
+- id: V-268156
+  external_rule_id: ANIX-00-001510
+  title: NixOS must require users to reauthenticate when changing roles.
+  levels:
+  - cat2
+  rules:
+  - NXS-AUTH-001
+- id: V-268157
+  external_rule_id: ANIX-00-001550
+  title: NixOS must implement cryptographic mechanisms to protect the integrity of nonlocal maintenance
+    and diagnostic communications, when used for nonlocal maintenance sessions.
+  levels:
+  - cat1
+  rules:
+  - NXS-TLS-002
+- id: V-268158
+  external_rule_id: ANIX-00-001610
+  title: NixOS must protect against or limit the effects of denial-of-service (DoS) attacks by ensuring
+    the operating system is implementing rate-limiting measures on impacted network interfaces.
+  levels:
+  - cat2
+  rules:
+  - NXS-NET-001
+- id: V-268159
+  external_rule_id: ANIX-00-001620
+  title: NixOS must protect the confidentiality and integrity of transmitted information.
+  levels:
+  - cat1
+  rules:
+  - NXS-SSH-005
+- id: V-268163
+  external_rule_id: ANIX-00-001720
+  title: NixOS must generate audit records when successful/unsuccessful attempts to modify security objects
+    occur.
+  levels:
+  - cat2
+  rules:
+  - NXS-LOG-002
+- id: V-268164
+  external_rule_id: ANIX-00-001730
+  title: NixOS must generate audit records when successful/unsuccessful attempts to delete privileges
+    occur.
+  levels:
+  - cat2
+  rules:
+  - NXS-LOG-002
+- id: V-268165
+  external_rule_id: ANIX-00-001740
+  title: NixOS must generate audit records when successful/unsuccessful attempts to delete security objects
+    occur.
+  levels:
+  - cat2
+  rules:
+  - NXS-LOG-002
+- id: V-268166
+  external_rule_id: ANIX-00-001790
+  title: NixOS must generate audit records when concurrent logons to the same account occur from different
+    sources.
+  levels:
+  - cat2
+  rules:
+  - NXS-LOG-002
+- id: V-268167
+  external_rule_id: ANIX-00-001820
+  title: NixOS must generate audit records for all account creations, modifications, disabling, and termination
+    events.
+  levels:
+  - cat2
+  rules:
+  - NXS-LOG-002
+- id: V-268172
+  external_rule_id: ANIX-00-001880
+  title: NixOS must not allow an unattended or automatic logon to the system via the console.
+  levels:
+  - cat1
+  rules:
+  - NXS-DSK-001
+- id: V-268176
+  external_rule_id: ANIX-00-001960
+  title: NixOS must employ strong authenticators in the establishment of nonlocal maintenance and diagnostic
+    sessions.
+  levels:
+  - cat1
+  rules:
+  - NXS-SSH-005

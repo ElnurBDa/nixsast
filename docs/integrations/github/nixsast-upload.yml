@@ -1,0 +1,70 @@
+# Stage 2 of 2 (ADR-0007 §6): publish the SARIF report of nixsast.yml to code
+# scanning. Runs in the base repository with security-events: write, never
+# checks out or runs pull request code, and treats the downloaded artifact as
+# untrusted data: it is size-checked, parsed as JSON, and its pull request
+# number must match the commit that was scanned.
+name: nixsast upload
+
+on:
+  workflow_run:
+    workflows: [nixsast]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  upload:
+    # "failure" includes scans that found something (exit 1) or could not
+    # finish evaluation (exit 3); both still produced a report.
+    if: github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      pull-requests: read
+      security-events: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: nixsast-sarif
+          path: ${{ runner.temp }}/nixsast
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      - name: Check the report and resolve the scanned ref
+        id: ref
+        env:
+          DIR: ${{ runner.temp }}/nixsast
+          EVENT: ${{ github.event.workflow_run.event }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          f="$DIR/nixsast.sarif"
+          test -f "$f" && test ! -L "$f"
+          # GitHub accepts up to 10 MB gzipped; refuse anything absurd early.
+          test "$(stat -c %s "$f")" -le 104857600
+          jq -e '.version == "2.1.0" and (.runs | type == "array" and length >= 1)' "$f" > /dev/null
+          [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
+          if [ "$EVENT" = pull_request ]; then
+            n="$(head -c 16 "$DIR/pr-number" | tr -d '\n')"
+            [[ "$n" =~ ^[0-9]+$ ]]
+            # The number came from the untrusted run: the pull request must
+            # exist here and point at the commit that was scanned.
+            [ "$(gh api "repos/$REPO/pulls/$n" --jq .head.sha)" = "$HEAD_SHA" ]
+            echo "ref=refs/pull/$n/head" >> "$GITHUB_OUTPUT"
+          else
+            [[ "$HEAD_BRANCH" =~ ^[A-Za-z0-9._/-]+$ ]]
+            echo "ref=refs/heads/$HEAD_BRANCH" >> "$GITHUB_OUTPUT"
+          fi
+          echo "sha=$HEAD_SHA" >> "$GITHUB_OUTPUT"
+
+      # ref/sha are honoured here: this is a workflow_run event, not a
+      # pull_request event from a fork.
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: ${{ runner.temp }}/nixsast/nixsast.sarif
+          category: nixsast/repo-root/
+          ref: ${{ steps.ref.outputs.ref }}
+          sha: ${{ steps.ref.outputs.sha }}

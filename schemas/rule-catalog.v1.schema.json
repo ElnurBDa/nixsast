@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/nixsast/schemas/rule-catalog.v1.schema.json",
+  "title": "NixSAST rule catalog (v1)",
+  "description": "Schema for docs/design/mvp-rules.yaml, the authoritative rule-ID registry. Entries reuse the RuleMetadata vocabulary from finding-model.v1.schema.json so IDs, enums and profiles cannot drift. Per-rule metadata.yaml files (RuleMetadata) are projected from these entries in M1.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "generated_date", "milestone", "nixpkgs_ref", "scoring_formula", "target_surfaces", "release_slices", "total_rules", "rules"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "generated_date": { "type": "string", "format": "date" },
+    "milestone": { "$ref": "#/$defs/Milestone" },
+    "nixpkgs_ref": { "$ref": "#/$defs/NixpkgsRef" },
+    "surface_order_ref": { "type": "string" },
+    "rule_engine_ref": { "type": "string" },
+    "finding_model_ref": { "type": "string" },
+    "scoring_formula": { "type": "object" },
+    "target_surfaces": { "type": "array", "items": { "$ref": "finding-model.v1.schema.json#/$defs/Surface" }, "uniqueItems": true },
+    "deferred_surfaces": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/Milestone" },
+      "additionalProperties": { "type": "array", "items": { "$ref": "finding-model.v1.schema.json#/$defs/Surface" } }
+    },
+    "release_slices": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/Release" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["rules", "basis"],
+        "properties": {
+          "rules": { "type": "integer", "minimum": 1 },
+          "basis": { "type": "string", "minLength": 1 },
+          "decided": { "type": "string" }
+        }
+      }
+    },
+    "total_rules": { "type": "integer", "minimum": 1 },
+    "rules": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/CatalogEntry" } },
+    "meta_rules": { "type": "array", "items": { "$ref": "#/$defs/MetaRule" } }
+  },
+  "$defs": {
+    "Milestone": { "type": "string", "enum": ["M1", "M2", "M3"] },
+    "MetaRule": {
+      "description": "Suppression-hygiene rule (finding-model.md §7.1): fixed ID and slug, not scored.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "slug", "title", "milestone"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^NXS-META-[0-9]{3}$" },
+        "slug": { "$ref": "finding-model.v1.schema.json#/$defs/RuleSlug" },
+        "title": { "type": "string", "minLength": 1 },
+        "milestone": { "$ref": "#/$defs/Milestone" },
+        "severity": { "$ref": "finding-model.v1.schema.json#/$defs/Severity" },
+        "tier": { "$ref": "finding-model.v1.schema.json#/$defs/RuleMetadata/properties/tier" },
+        "engine": { "$ref": "finding-model.v1.schema.json#/$defs/Engine" },
+        "emitted_by": { "type": "string" }
+      },
+      "if": { "properties": { "milestone": { "const": "M1" } } },
+      "then": { "required": ["severity", "tier", "engine"] }
+    },
+    "Release": { "type": "string", "enum": ["v0.1a", "v0.1", "v0.2"] },
+    "NixpkgsRef": { "type": "string", "pattern": "^nixos-[0-9]{2}\\.[0-9]{2}@[0-9a-f]{7,40}$" },
+    "HomeManagerRef": {
+      "description": "Home Manager branch and commit the rule's option paths were checked against (home-manager rules).",
+      "type": "string",
+      "pattern": "^release-[0-9]{2}\\.[0-9]{2}@[0-9a-f]{7,40}$"
+    },
+    "SeverityOrNA": {
+      "oneOf": [
+        { "$ref": "finding-model.v1.schema.json#/$defs/Severity" },
+        { "const": "n/a" }
+      ]
+    },
+    "CatalogEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id", "slug", "title", "milestone", "release", "weakness_ids", "surface", "category", "nix_unique",
+        "detection", "engine", "tier", "severity", "confidence", "applicability", "prevalence_tier",
+        "prevalence_gh_repos", "prevalence_gh_pct", "options", "source_patterns", "default_value",
+        "insecure_when", "remediation_summary", "context_overrides", "references", "score_breakdown",
+        "selection_basis", "nixpkgs_ref", "notes"
+      ],
+      "properties": {
+        "id": { "$ref": "finding-model.v1.schema.json#/$defs/RuleCode" },
+        "slug": { "$ref": "finding-model.v1.schema.json#/$defs/RuleSlug" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "milestone": { "$ref": "#/$defs/Milestone" },
+        "release": { "$ref": "#/$defs/Release" },
+        "weakness_ids": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^NXW-[0-9]{3}$" } },
+        "surface": { "$ref": "finding-model.v1.schema.json#/$defs/Surface" },
+        "category": { "$ref": "finding-model.v1.schema.json#/$defs/Category" },
+        "nix_unique": { "type": "boolean" },
+        "detection": { "$ref": "finding-model.v1.schema.json#/$defs/Detection" },
+        "engine": { "$ref": "finding-model.v1.schema.json#/$defs/Engine" },
+        "tier": { "$ref": "finding-model.v1.schema.json#/$defs/RuleMetadata/properties/tier" },
+        "severity": { "$ref": "finding-model.v1.schema.json#/$defs/Severity" },
+        "confidence": { "$ref": "finding-model.v1.schema.json#/$defs/Level3" },
+        "applicability": { "$ref": "finding-model.v1.schema.json#/$defs/Applicability" },
+        "prevalence_tier": { "type": "string", "enum": ["high", "medium", "low", "rare", "unknown"] },
+        "prevalence_gh_repos": { "type": ["integer", "null"], "minimum": 0 },
+        "prevalence_gh_pct": { "type": ["number", "null"], "minimum": 0, "maximum": 100 },
+        "options": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "source_patterns": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "default_value": { "type": "string" },
+        "insecure_when": { "type": "string", "minLength": 1 },
+        "remediation_summary": { "type": "string", "minLength": 1 },
+        "context_overrides": {
+          "type": "object",
+          "description": "Projects to RuleMetadata.profiles: a severity maps to profiles.<p>.severity; \"n/a\" maps to profiles.<p>.applicable = false.",
+          "propertyNames": { "$ref": "finding-model.v1.schema.json#/$defs/ContextProfile", "not": { "const": "all" } },
+          "additionalProperties": { "$ref": "#/$defs/SeverityOrNA" }
+        },
+        "references": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["cwe", "stig", "cis", "nist_800_53"],
+          "properties": {
+            "cwe": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^CWE-[1-9][0-9]*$" } },
+            "stig": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^V-[0-9]{6}$" } },
+            "cis": {
+              "type": "array",
+              "uniqueItems": true,
+              "description": "Bare CIS DIL v2.0.0 control IDs only (clean-room policy, ADR-0005 / RT-12). The pattern structurally forbids prose.",
+              "items": { "type": "string", "pattern": "^[0-9]+(\\.[0-9]+){1,4}$" }
+            },
+            "nist_800_53": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[A-Z]{2}-[0-9]{1,2}(\\([0-9]{1,2}\\))?$" } }
+          }
+        },
+        "score_breakdown": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["severity_w", "prevalence_w", "detectability_w", "fp_risk_w", "total_score"],
+          "properties": {
+            "severity_w": { "type": "integer", "minimum": 1, "maximum": 5 },
+            "prevalence_w": { "type": "integer", "minimum": 1, "maximum": 5 },
+            "detectability_w": { "type": "integer", "minimum": 1, "maximum": 5 },
+            "fp_risk_w": { "type": "number", "minimum": 1.0, "maximum": 4.0 },
+            "total_score": { "type": "number", "minimum": 0 }
+          }
+        },
+        "selection_basis": { "type": "string", "enum": ["score_core", "strategic_rq12", "strategic_compliance"] },
+        "nixpkgs_ref": { "$ref": "#/$defs/NixpkgsRef" },
+        "home_manager_ref": { "$ref": "#/$defs/HomeManagerRef" },
+        "sensitive": {
+          "description": "The rule's options are free-form secret paths: the extractor redacts them whatever their names (RuleMetadata.sensitive).",
+          "type": "boolean"
+        },
+        "notes": { "type": "string" }
+      },
+      "if": { "properties": { "surface": { "const": "home-manager" } } },
+      "then": { "required": ["home_manager_ref"] }
+    }
+  }
+}

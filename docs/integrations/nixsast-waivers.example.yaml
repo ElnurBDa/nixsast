@@ -1,0 +1,36 @@
+# nixsast-waivers.yaml: expiring waivers (finding-model.md §7.3).
+# Put it next to nixsast.toml (the repository root), or pass --waiver-file.
+# Every waiver names an owner, a justification and (for high/critical rules)
+# an expiry date. An expired waiver stops suppressing the day after
+# expires_at and is reported as NXS-META-004. Rules listed in
+# suppression_policy.forbidden_rules can never be waived.
+schema_version: 1
+waivers:
+  # Most specific: one exact finding, by fingerprint (from the JSON or SARIF
+  # report: fingerprints.primary).
+  - id: NXS-DAEM-002
+    targets: ["nixosConfigurations.legacy-app"]
+    option_path: nix.settings.allowed-users
+    fingerprint: "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    owner: "@platform-sec"
+    ticket: "SEC-1482"
+    justification: "Shared build node awaiting per-user migration."
+    created_at: "2026-12-27"
+    expires_at: "2027-06-30"
+
+  # One option on some hosts.
+  - id: ssh/kbd-interactive-auth
+    targets: ["nixosConfigurations.web01", "nixosConfigurations.web02"]
+    option_path: services.openssh.settings.KbdInteractiveAuthentication
+    owner: "@web-team"
+    justification: "Keyboard-interactive is the OTP PAM stack on the web tier."
+    created_at: "2026-12-27"
+    expires_at: "2027-03-31"
+
+  # A whole rule (least specific), switched off for now without deleting it.
+  - id: NXS-LOG-001
+    owner: "@platform-sec"
+    justification: "auditd rollout tracked in SEC-1501; enable per host first."
+    created_at: "2026-12-27"
+    expires_at: "2027-01-31"
+    active: false

@@ -1,0 +1,42 @@
+# Weakness catalog entry schema (research phase).
+#
+# Phase 2 tracks write fragments to docs/research/02-taxonomy/catalog/<track>.yaml
+# using temporary ids ("<track>-NNN", e.g. "2.2-014"). The Phase 2 consolidator
+# merges fragments into docs/research/02-taxonomy/weakness-catalog.yaml,
+# de-duplicates, and assigns final ids "NXW-NNN".
+#
+# NXW ids identify *weaknesses* (research). Shipped *rule* ids are a separate
+# scheme decided in Phase 4.1 / Phase 6.
+#
+# The entry below is an illustrative example — verify values before reuse.
+
+- id: 2.2-001                       # temp id; final NXW-NNN assigned at consolidation
+  title: SSH permits root login
+  surface: nixos                    # nixos | home-manager | nix-darwin | flake | nix-daemon (cross-surface)
+  category: authentication          # authentication | network-exposure | kernel-boot | service-sandboxing |
+                                    # logging-audit | crypto-tls | secrets | nix-daemon | supply-chain |
+                                    # containers-virt | filesystem | desktop | other
+  description: >
+    Allowing root to log in over SSH removes the audit trail of individual
+    accounts and exposes the most privileged account to brute force.
+  options:                          # exact option paths (eval-detectable); empty if source-only
+    - services.openssh.settings.PermitRootLogin
+  source_patterns: []               # for source-detectable weaknesses: plain-language pattern description
+  insecure_when: 'value == "yes"'   # plain language or pseudo-expression over the resolved config
+  default_value: '"prohibit-password"'   # at nixpkgs_ref; note if the default itself is insecure
+  secure_alternative: 'Set to "no"; administer via a sudo-capable user with key auth.'
+  nix_unique: false                 # true if the weakness only exists because of Nix semantics
+  detection: eval                   # eval | source | hybrid
+  severity_hint: high               # critical | high | medium | low | info — hint only, finalized in Phase 6
+  prevalence_hint: unknown          # filled by Phase 5
+  context: [server, desktop]        # where it applies: server | desktop | vm | container | installer | all
+  false_positive_risks: Intentional on rescue or installer images.
+  references:
+    cwe: [CWE-250]
+    stig: []                        # DISA NixOS STIG V-ids
+    cis: []                         # IDs only — never copy CIS text (licensing)
+    nist_800_53: [AC-6, IA-2]
+  sources:
+    - https://search.nixos.org/options?query=services.openssh.settings.PermitRootLogin
+  nixpkgs_ref: nixos-26.11          # branch (+ commit when known) the option facts were checked against
+  confidence: V                     # V | R | I — confidence in the option facts above

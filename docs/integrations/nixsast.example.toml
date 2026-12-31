@@ -1,0 +1,85 @@
+# nixsast.toml: Tier 2 configuration (docs/design/finding-model.md §7.2).
+# Put it in the repository root; nixsast looks in the scan root and its
+# parents (up to the repository root). `nixsast config verify` checks it,
+# `nixsast config dump` prints the effective result.
+
+schema_version = 1
+# Evaluation mode when --mode is not given: "sandboxed-eval" or "source-only".
+# Setting it is an explicit request for evaluation, so a skipped evaluation
+# exits 3 (ADR-0008). "trusted-eval" is accepted only on the command line.
+# mode = "sandboxed-eval"
+scan_companions = false
+# When nothing is evaluated (source-only mode, no sandbox, gate rejection,
+# evaluation failure), run the scalar-setting eval rules on the literal
+# values written in each file: low confidence, never defaults (ADR-0009,
+# proposed). Same as --source-fallback.
+# source_fallback = false
+# Evaluation limits per scan. They can only LOWER --eval-budget (default
+# "2h") and --max-eval-targets (default 1000): a larger value, or 0
+# (unlimited), is ignored with a note. Targets past either limit are
+# reported as skipped (eval_errors codes eval-budget / target-cap; exit 3).
+# eval_budget = "1h"         # whole seconds, or a number with s, m or h
+# max_eval_targets = 200
+# Cap on the pre-fetch job store (fetched inputs and the repository copy).
+# It can only LOWER --prefetch-store-cap (default "4GiB"); a larger value is
+# ignored with a note, and there is no unlimited value (0 is an error).
+# prefetch_store_cap = "2GiB"  # bytes, or a number with K, M, G or T
+
+# Deployment context. Per-target entries win over detection from the
+# configuration (installer ISO, container, display manager, ssh serving);
+# `--profile` wins over both.
+[profiles]
+default = ["server"]
+
+[profiles.targets."nixosConfigurations.laptop"]
+profiles = ["desktop", "server"]   # several roles: the strictest severity wins
+
+# A Home Manager user inside a host is a sub-target: its own profiles (and
+# network_perimeter) apply to findings under home-manager.users.alice.
+[profiles.targets."nixosConfigurations.laptop/home-manager.users.alice"]
+profiles = ["desktop"]
+
+[profiles.targets."nixosConfigurations.cloud-web"]
+profiles = ["server"]
+# Perimeter-firewall rules (e.g. networking.firewall.enable = false) drop to
+# info for this host and say why; service-level rules are unaffected.
+network_perimeter = "external"
+network_perimeter_ref = "infra/terraform/sg.tf#aws_security_group.web"
+network_perimeter_reason = "Ingress restricted to the load balancer security group."
+
+# Selection: which rules run. Selectors are rule IDs, slugs or aliases, tiers
+# (default, strict, compliance, experimental), `all`, ID prefixes (NXS-SSH),
+# slug globs (ssh/*) and `category:<name>`. CLI --select replaces `select`;
+# --extend-select and --ignore add to this file.
+[rules]
+select = ["default"]
+extend-select = ["compliance"]
+# Suppression, not deselection: these rules still run, and their findings
+# are reported as suppressed (tier "config").
+ignore = []
+
+[rules.severity]
+"NXS-SSH-003" = "low"
+
+# Tier 2 suppression for findings in matching files (repository-relative;
+# `*` stays within one directory, `**` crosses directories).
+#
+# Recommended for repositories with NixOS VM tests, fixtures and examples:
+# in the M1.8 calibration, about half of the source-rule false positives on
+# the train split came from such paths (snakeoil keys in VM tests, fixture
+# secrets, example flakes). Findings there stay in the report as suppressed
+# (tier "config"); nothing is dropped. This is deliberately NOT a default:
+# flake templates are code that users copy, so think before adding
+# `**/templates/**`.
+[rules.per-path-ignores]
+"tests/fixtures/**/*.nix" = ["NXS-SEC-001", "secrets/user-inline-password-hash"]
+"**/tests/**" = ["category:secrets", "NXS-AUTH-001", "NXS-SUP-008"]
+"**/test/**" = ["category:secrets", "NXS-AUTH-001", "NXS-SUP-008"]
+"**/examples/**" = ["category:secrets", "NXS-SUP-001", "NXS-SUP-005"]
+
+[suppression_policy]
+allow_inline = true          # false: ignore `# nixsast-ignore:` comments (CI lockdown)
+require_reason = true        # NXS-META-003 for directives without `reason:`
+unused_directive = "warn"    # "off" | "warn" | "error" (error fails the scan)
+allow_wildcard = false       # allow `# nixsast-ignore: all`
+forbidden_rules = ["NXS-DAEM-004"]   # never suppressible or deselectable

@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/nixsast/schemas/nixsast-baseline.v1.schema.json",
+  "title": ".nixsast-baseline.json (v1)",
+  "description": "Tier 3b committed baseline (docs/design/finding-model.md §7.3, §6). Written by `nixsast scan --create-baseline` and `--prune-baseline`; read with `--baseline <file>`. Entries are matched by the `primary` fingerprint. No entry holds evidence or a value: fingerprints of secret findings are keyed on the secret's kind and length bucket, never on the secret. `pass` (an addition to the §7.3 field list) records which pass produced the entry, so that pruning never drops entries of a pass that did not run.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "entries"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "entries": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/Entry" }
+    }
+  },
+  "$defs": {
+    "Entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fingerprint", "rule_id", "target", "severity", "first_seen", "pass"],
+      "properties": {
+        "fingerprint": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+        "rule_id": {
+          "type": "string",
+          "pattern": "^(NXS-(AUTH|SSH|SEC|NET|DAEM|SUP|BOOT|SND|TLS|LOG|CTR|FS|DSK|META)-[0-9]{3}|SC[0-9]{4}|STX-[0-9]{3})$"
+        },
+        "target": { "type": "string", "minLength": 1 },
+        "option_path": { "type": "string" },
+        "severity": { "enum": ["info", "low", "medium", "high", "critical"] },
+        "first_seen": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "format": "date" },
+        "pass": { "enum": ["source", "eval"] }
+      }
+    }
+  }
+}

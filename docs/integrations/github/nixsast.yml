@@ -1,0 +1,119 @@
+# Stage 1 of 2 (ADR-0007 §6): scan with a read-only token and no secrets, so
+# it is safe for pull requests from forks. Publishes nothing itself: the SARIF
+# report is uploaded as an artifact and nixsast-upload.yml sends it to code
+# scanning. Copy both files to .github/workflows/.
+name: nixsast
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+
+      # Ubuntu 24.04 restricts unprivileged user namespaces; nixsast's
+      # bubblewrap sandbox needs them. Without this the scan still runs, but
+      # source-only (eval rules are skipped and reported as skipped).
+      - name: Allow the evaluation sandbox
+        run: |
+          if [ "$(sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1 ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+
+      # A pull request is scanned with the base branch's nixsast.toml,
+      # nixsast-waivers.yaml and .nixsast-baseline.json, so a change that
+      # relaxes the configuration, waives a finding or baselines a new one
+      # only takes effect once merged. (A pull request can
+      # still edit this workflow; the base-branch scan on push is the one to
+      # trust.)
+      - name: Fetch the base branch's configuration
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.base_ref }}
+          path: .nixsast-base
+          sparse-checkout: |
+            nixsast.toml
+            nixsast-waivers.yaml
+            .nixsast-baseline.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Use the base branch's configuration
+        if: github.event_name == 'pull_request'
+        run: |
+          base=.nixsast-base/nixsast.toml
+          if [ -f "$base" ] && [ ! -L "$base" ]; then
+            cp "$base" "$RUNNER_TEMP/nixsast.toml"
+            echo "NIXSAST_CONFIG=--config=$RUNNER_TEMP/nixsast.toml" >> "$GITHUB_ENV"
+          else
+            echo "NIXSAST_CONFIG=--no-config" >> "$GITHUB_ENV"
+          fi
+          # Waivers: only the base branch's file (none if it has none).
+          waivers=.nixsast-base/nixsast-waivers.yaml
+          if [ -f "$waivers" ] && [ ! -L "$waivers" ]; then
+            cp "$waivers" "$RUNNER_TEMP/nixsast-waivers.yaml"
+            echo "NIXSAST_WAIVERS=--waiver-file=$RUNNER_TEMP/nixsast-waivers.yaml" >> "$GITHUB_ENV"
+          fi
+          # Baseline: only the base branch's file (none if it has none).
+          baseline=.nixsast-base/.nixsast-baseline.json
+          if [ -f "$baseline" ] && [ ! -L "$baseline" ]; then
+            cp "$baseline" "$RUNNER_TEMP/nixsast-baseline.json"
+            echo "NIXSAST_BASELINE=--baseline=$RUNNER_TEMP/nixsast-baseline.json" >> "$GITHUB_ENV"
+          fi
+          for f in nixsast.toml nixsast-waivers.yaml .nixsast-baseline.json; do
+            if [ -e "$f" ] || [ -e ".nixsast-base/$f" ]; then
+              if ! cmp -s "$f" ".nixsast-base/$f"; then
+                echo "::notice file=$f::This pull request changes $f; it was scanned with the base branch's version."
+              fi
+            fi
+          done
+          rm -rf .nixsast-base
+
+      # On push the checkout is the reviewed default branch: use its baseline.
+      - name: Use the committed baseline
+        if: github.event_name != 'pull_request'
+        run: |
+          if [ -f .nixsast-baseline.json ] && [ ! -L .nixsast-baseline.json ]; then
+            echo "NIXSAST_BASELINE=--baseline=.nixsast-baseline.json" >> "$GITHUB_ENV"
+          fi
+
+      # Exit 1: findings at or above --fail-on (default medium); exit 3:
+      # evaluation incomplete. The report is written either way.
+      # `--mode sandboxed-eval` is passed explicitly, so under ADR-0008 a
+      # skipped evaluation (sandbox unavailable, gate rejection) fails the
+      # job with exit 3 instead of passing on source rules alone. To accept
+      # source-only results there, add `--eval-errors=warn` (the skip is still
+      # reported in SARIF) or drop `--mode`.
+      - name: Scan
+        env:
+          # Pin a release tag or commit once published.
+          NIXSAST: github:ElnurBDa/nixsast
+        run: nix run "$NIXSAST" -- scan . --mode sandboxed-eval ${NIXSAST_CONFIG:+"$NIXSAST_CONFIG"} ${NIXSAST_WAIVERS:+"$NIXSAST_WAIVERS"} ${NIXSAST_BASELINE:+"$NIXSAST_BASELINE"} --format sarif --sarif-category repo-root --output nixsast.sarif
+
+      - name: Record the pull request number
+        if: always() && github.event_name == 'pull_request'
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: printf '%s\n' "$PR_NUMBER" > pr-number
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: nixsast-sarif
+          path: |
+            nixsast.sarif
+            pr-number
+          if-no-files-found: error
+          retention-days: 5

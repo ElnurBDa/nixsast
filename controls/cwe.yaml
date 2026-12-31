@@ -1,0 +1,337 @@
+# MITRE CWE entries NixSAST rules map to (SARIF taxonomy names). CWE is
+# referenced from each rule's `cwe` field; this file only names the entries.
+# Copyright The MITRE Corporation; free to use with attribution
+# (https://cwe.mitre.org/about/termsofuse.html). Names from
+# docs/research/02-taxonomy/compliance/cwe.yaml and the CWE REST API
+# (cwe-api.mitre.org, 2026-12-27). `rules` must equal the registry's
+# references.cwe.
+
+schema_version: 1
+framework: cwe
+name: CWE
+title: Common Weakness Enumeration
+version: 4.x (research view 1000, 2026-12-15)
+information_uri: https://cwe.mitre.org/
+levels: []
+# Deprecated CWE entries, never to be referenced (rule-format.md §5.1 gate 1):
+# MITRE view CWE-604 "Deprecated Entries",
+# https://cwe.mitre.org/data/csv/604.csv.zip (accessed 2026-12-27, 28 entries).
+deprecated:
+- CWE-71
+- CWE-92
+- CWE-132
+- CWE-216
+- CWE-217
+- CWE-218
+- CWE-225
+- CWE-247
+- CWE-249
+- CWE-292
+- CWE-365
+- CWE-373
+- CWE-377
+- CWE-391
+- CWE-423
+- CWE-443
+- CWE-458
+- CWE-516
+- CWE-533
+- CWE-534
+- CWE-542
+- CWE-545
+- CWE-592
+- CWE-596
+- CWE-613
+- CWE-769
+- CWE-1187
+- CWE-1324
+controls:
+- id: CWE-15
+  title: External Control of System or Configuration Setting
+  rules:
+  - NXS-DAEM-006
+  - NXS-SUP-001
+- id: CWE-78
+  title: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')
+  rules:
+  - NXS-SSH-009
+- id: CWE-88
+  title: Improper Neutralization of Argument Delimiters in a Command ('Argument Injection')
+  rules:
+  - NXS-SSH-009
+- id: CWE-94
+  title: Improper Control of Generation of Code
+  rules:
+  - NXS-DAEM-008
+  - NXS-SUP-005
+- id: CWE-200
+  title: Exposure of Sensitive Information to an Unauthorized Actor
+  rules:
+  - NXS-SEC-003
+  - NXS-SEC-006
+  - NXS-SEC-007
+- id: CWE-214
+  title: Invocation of Process Using Visible Sensitive Information
+  rules:
+  - NXS-SEC-007
+- id: CWE-250
+  title: Execution with Unnecessary Privileges
+  rules:
+  - NXS-AUTH-001
+  - NXS-AUTH-003
+  - NXS-CTR-001
+  - NXS-DAEM-001
+  - NXS-DAEM-003
+  - NXS-DAEM-006
+  - NXS-SSH-001
+  - NXS-SSH-006
+  - NXS-SSH-008
+  - NXS-SUP-001
+- id: CWE-256
+  title: Plaintext Storage of a Password
+  rules:
+  - NXS-SEC-001
+  - NXS-SEC-005
+  - NXS-SEC-006
+  - NXS-SEC-007
+  - NXS-SEC-013
+- id: CWE-265
+  title: Privilege Issues
+  rules:
+  - NXS-DAEM-003
+  - NXS-DAEM-009
+- id: CWE-269
+  title: Improper Privilege Management
+  rules:
+  - NXS-AUTH-001
+  - NXS-CTR-001
+  - NXS-DAEM-001
+  - NXS-DAEM-002
+  - NXS-SSH-006
+- id: CWE-276
+  title: Incorrect Default Permissions
+  rules:
+  - NXS-NET-002
+  - NXS-SEC-003
+  - NXS-SEC-006
+  - NXS-SSH-008
+- id: CWE-284
+  title: Improper Access Control
+  rules:
+  - NXS-AUTH-002
+  - NXS-BOOT-001
+  - NXS-CTR-003
+  - NXS-DAEM-002
+  - NXS-NET-001
+  - NXS-NET-002
+  - NXS-NET-003
+  - NXS-SUP-006
+- id: CWE-287
+  title: Improper Authentication
+  rules:
+  - NXS-DSK-001
+  - NXS-SSH-002
+  - NXS-SSH-003
+  - NXS-SSH-004
+  - NXS-SSH-005
+- id: CWE-295
+  title: Improper Certificate Validation
+  rules:
+  - NXS-SSH-007
+  - NXS-TLS-003
+- id: CWE-306
+  title: Missing Authentication for Critical Functionality
+  rules:
+  - NXS-AUTH-001
+  - NXS-AUTH-002
+  - NXS-AUTH-003
+  - NXS-BOOT-001
+  - NXS-CTR-002
+  - NXS-DSK-001
+  - NXS-NET-004
+  - NXS-NET-005
+  - NXS-SSH-004
+- id: CWE-308
+  title: Use of Single-factor Authentication
+  rules:
+  - NXS-SSH-002
+  - NXS-SSH-003
+- id: CWE-312
+  title: Cleartext Storage of Sensitive Information
+  rules:
+  - NXS-NET-005
+  - NXS-SEC-004
+  - NXS-SEC-005
+  - NXS-SEC-008
+  - NXS-SEC-009
+  - NXS-SEC-010
+  - NXS-SEC-011
+- id: CWE-319
+  title: Cleartext Transmission of Sensitive Information
+  rules:
+  - NXS-DAEM-005
+  - NXS-SUP-007
+  - NXS-TLS-001
+- id: CWE-326
+  title: Inadequate Encryption Strength
+  rules:
+  - NXS-TLS-002
+- id: CWE-327
+  title: Use of a Broken or Risky Cryptographic Algorithm
+  rules:
+  - NXS-TLS-002
+- id: CWE-328
+  title: Use of Weak Hash
+  rules:
+  - NXS-NET-004
+  - NXS-SEC-002
+  - NXS-TLS-002
+- id: CWE-347
+  title: Improper Verification of Cryptographic Signature
+  rules:
+  - NXS-DAEM-004
+  - NXS-SSH-007
+  - NXS-SUP-001
+- id: CWE-353
+  title: Missing Support for Integrity Check
+  rules:
+  - NXS-DAEM-004
+  - NXS-SUP-004
+  - NXS-SUP-007
+- id: CWE-354
+  title: Improper Validation of Integrity Check Value
+  rules:
+  - NXS-DAEM-004
+  - NXS-DAEM-005
+  - NXS-SUP-008
+- id: CWE-427
+  title: Uncontrolled Search Path Element
+  rules:
+  - NXS-SUP-009
+- id: CWE-494
+  title: Download of Code Without Integrity Check
+  rules:
+  - NXS-DAEM-004
+  - NXS-DAEM-005
+  - NXS-DAEM-006
+  - NXS-SUP-001
+  - NXS-SUP-004
+  - NXS-SUP-005
+  - NXS-SUP-006
+  - NXS-SUP-007
+  - NXS-SUP-008
+- id: CWE-521
+  title: Weak Password Requirements
+  rules:
+  - NXS-SSH-002
+  - NXS-SSH-004
+- id: CWE-522
+  title: Insufficiently Protected Credentials
+  rules:
+  - NXS-SEC-002
+  - NXS-SEC-003
+  - NXS-SEC-011
+  - NXS-SSH-002
+- id: CWE-524
+  title: Use of Cache Containing Sensitive Information
+  rules:
+  - NXS-AUTH-004
+- id: CWE-526
+  title: Cleartext Storage of Sensitive Information in an Environment Variable
+  rules:
+  - NXS-SEC-008
+- id: CWE-668
+  title: Exposure of Resource to Wrong Sphere
+  rules:
+  - NXS-CTR-002
+  - NXS-NET-001
+  - NXS-NET-002
+  - NXS-NET-003
+  - NXS-NET-004
+- id: CWE-693
+  title: Protection Mechanism Failure
+  rules:
+  - NXS-DAEM-003
+  - NXS-DAEM-007
+  - NXS-DAEM-009
+- id: CWE-732
+  title: Incorrect Permission Assignment for Critical Resource
+  rules:
+  - NXS-DAEM-001
+  - NXS-DAEM-002
+  - NXS-SEC-004
+  - NXS-SEC-009
+  - NXS-SUP-009
+- id: CWE-757
+  title: Selection of Less-Secure Algorithm During Negotiation
+  rules:
+  - NXS-TLS-002
+- id: CWE-778
+  title: Insufficient Logging
+  rules:
+  - NXS-LOG-001
+  - NXS-LOG-002
+- id: CWE-798
+  title: Use of Hard-coded Credentials
+  rules:
+  - NXS-SEC-001
+  - NXS-SEC-005
+  - NXS-SEC-008
+  - NXS-SEC-009
+  - NXS-SEC-010
+  - NXS-SEC-013
+- id: CWE-829
+  title: Inclusion of Functionality from Untrusted Control Sphere
+  rules:
+  - NXS-DAEM-003
+  - NXS-DAEM-005
+  - NXS-DAEM-006
+  - NXS-DAEM-008
+  - NXS-SUP-001
+  - NXS-SUP-003
+  - NXS-SUP-004
+  - NXS-SUP-005
+  - NXS-SUP-006
+- id: CWE-862
+  title: Missing Authorization
+  rules:
+  - NXS-AUTH-001
+  - NXS-DAEM-002
+- id: CWE-863
+  title: Incorrect Authorization
+  rules:
+  - NXS-DAEM-001
+- id: CWE-916
+  title: Use of Password Hash With Insufficient Computational Effort
+  rules:
+  - NXS-AUTH-002
+  - NXS-SEC-002
+- id: CWE-1104
+  title: Use of Unmaintained Third Party Components
+  rules:
+  - NXS-SUP-002
+  - NXS-SUP-003
+- id: CWE-1188
+  title: Initialization of a Resource with an Insecure Default
+  rules:
+  - NXS-BOOT-001
+  - NXS-DAEM-002
+  - NXS-DAEM-007
+  - NXS-NET-002
+  - NXS-SSH-001
+- id: CWE-1327
+  title: Binding to an Unrestricted IP Address
+  rules:
+  - NXS-CTR-003
+  - NXS-NET-001
+  - NXS-NET-002
+- id: CWE-1392
+  title: Use of Default Credentials
+  rules:
+  - NXS-AUTH-002
+  - NXS-DSK-001
+- id: CWE-1395
+  title: Dependency on Vulnerable Third-Party Component
+  rules:
+  - NXS-SUP-002
+  - NXS-SUP-007
